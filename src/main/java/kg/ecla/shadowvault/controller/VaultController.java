@@ -3,6 +3,7 @@ package kg.ecla.shadowvault.controller;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -11,6 +12,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
 import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
@@ -19,13 +21,14 @@ import kg.ecla.shadowvault.model.*;
 import kg.ecla.shadowvault.security.Session;
 
 final class VaultController {
-    @FXML private StackPane shell, overlay, inspector;
+    @FXML private StackPane shell, overlay, inspector, pages;
     @FXML private BorderPane workspace;
-    @FXML private Label counter, avatar, owner, emptyTitle, emptyText, status;
-    @FXML private Button add, emptyAction, view, all;
+    @FXML private Label counter, avatar, owner, emptyTitle, emptyText, status, pageTitle;
+    @FXML private Button add, addNote, emptyAction, view, all, notes, manage;
+    @FXML private SVGPath emptyIcon;
     @FXML private ComboBox<Category> filter;
     @FXML private TextField search;
-    @FXML private VBox categories;
+    @FXML private VBox categories, itemsPage;
     @FXML private TableView<Item> table;
     @FXML private TableColumn<Item, Item> nameColumn;
     @FXML private TableColumn<Item, Category> categoryColumn;
@@ -40,7 +43,8 @@ final class VaultController {
     private List<Category> choices = List.of();
     private DetailsController details;
     private EditorController editor;
-    private boolean updating, narrow, emptyVault, writing;
+    private CategoriesController categoryPage;
+    private boolean updating, narrow, emptyVault, writing, notesOnly;
 
     VaultController(AppContext context, Navigator navigator, Session session) {
         this.context = context;
@@ -53,6 +57,8 @@ final class VaultController {
         avatar.setText(ItemCells.initial(session.username()));
         owner.setText(session.username());
         add.setDisable(true);
+        addNote.setDisable(true);
+        navigation(new Listing(List.of(), List.of(), false), Category.ALL);
         filter.setValue(Category.ALL);
         ItemCells.configure(table, nameColumn, categoryColumn, dateColumn);
         view.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
@@ -92,7 +98,7 @@ final class VaultController {
         narrow = compact;
         visible(view, narrow);
         if (overlay.isVisible() && details != null) dismiss();
-        if (!overlay.isVisible()) select(selected());
+        if (!overlay.isVisible() && categoryPage == null) select(selected());
     }
 
     private static void visible(Node node, boolean value) {
@@ -102,7 +108,83 @@ final class VaultController {
 
     private Item selected() { return table.getSelectionModel().getSelectedItem(); }
 
-    @FXML private void all() { reset(null); }
+    @FXML private void all() { showItems(false, Category.ALL); }
+
+    @FXML private void notes() { showItems(true, Category.ALL); }
+
+    void showItems(boolean onlyNotes, Category choice) {
+        if (writing) return;
+        cancelList.run();
+        leaveCategories();
+        notesOnly = onlyNotes;
+        pageTitle.setText(notesOnly ? "Secure Notes" : "All items");
+        add.setText(notesOnly ? "New note" : "New login");
+        visible(addNote, !notesOnly);
+        String prompt = notesOnly ? "Search notes by title" : "Search by title or website";
+        search.setPromptText(prompt);
+        search.setAccessibleText(prompt);
+        updating = true;
+        table.getItems().clear();
+        search.clear();
+        filter.setValue(choice);
+        updating = false;
+        refresh(null);
+        (notesOnly ? notes : all).requestFocus();
+    }
+
+    @FXML private void manage() {
+        if (writing) return;
+        if (categoryPage == null) {
+            var controller = new CategoriesController(this, context.vault, session, tasks);
+            try {
+                var page = Navigator.load("categories", controller);
+                debounce.stop();
+                cancelList.run();
+                clearDetails();
+                updating = true;
+                table.getItems().clear();
+                updating = false;
+                categoryPage = controller;
+                // Keep the TableView in its scene so JavaFX preserves column sizing.
+                itemsPage.setVisible(false);
+                pages.getChildren().add(page);
+            } catch (IOException e) {
+                showError("Could not open categories.");
+                return;
+            }
+        }
+        refreshCategories(filter.getValue());
+    }
+
+    void refreshCategories(Category preferred) {
+        cancelList.run();
+        categoryPage.loading();
+        cancelList = tasks.run(() -> context.vault.categories(session), groups -> {
+            var data = new Listing(List.of(), groups, false);
+            Category current = filter.getValue();
+            Category choice = groups.stream().map(CategorySummary::category)
+                    .filter(c -> Objects.equals(c.id(), current.id())).findFirst().orElse(Category.ALL);
+            updating = true;
+            updateChoices(data, choice);
+            updating = false;
+            navigation(data, Category.ALL);
+            categoryPage.populate(groups, preferred);
+        }, error -> categoryPage.failed());
+    }
+
+    private void leaveCategories() {
+        if (categoryPage == null) return;
+        categoryPage.clear();
+        categoryPage = null;
+        pages.getChildren().removeLast();
+        itemsPage.setVisible(true);
+    }
+
+    void back() {
+        leaveCategories();
+        refresh(null);
+        search.requestFocus();
+    }
 
     private void reset(UUID preferred) {
         updating = true;
@@ -120,7 +202,8 @@ final class VaultController {
         Category choice = filter.getValue();
         showError("");
         table.setDisable(true);
-        cancelList = tasks.run(() -> context.vault.list(session, query, choice),
+        boolean onlyNotes = notesOnly;
+        cancelList = tasks.run(() -> context.vault.list(session, query, choice, onlyNotes),
                 data -> populate(data, choice, preferred), e -> {
                     table.setDisable(false);
                     updating = true;
@@ -137,23 +220,34 @@ final class VaultController {
     }
 
     private void populate(Listing data, Category choice, UUID preferred) {
+        // A just-deleted category may still be selected if navigation interrupted the reload.
+        if (!Category.ALL.equals(choice)) {
+            Integer requestedId = choice.id();
+            Category current = data.groups().stream().map(CategorySummary::category)
+                    .filter(c -> Objects.equals(requestedId, c.id())).findFirst().orElse(null);
+            if (current == null) {
+                filter.setValue(Category.ALL);
+                return;
+            }
+            choice = current;
+        }
         updating = true;
         table.setDisable(false);
         add.setDisable(false);
+        addNote.setDisable(false);
         emptyVault = data.total() == 0;
-        counter.setText(data.items().size() == data.total() ? data.total() + (data.total() == 1 ? " item" : " items")
+        String unit = notesOnly ? " note" : " item";
+        counter.setText(data.items().size() == data.total() ? data.total() + unit + (data.total() == 1 ? "" : "s")
                 : data.items().size() + " of " + data.total());
-        choices = List.copyOf(data.counts().keySet());
-        var options = new ArrayList<>(choices);
-        options.addFirst(Category.ALL);
-        if (!options.equals(filter.getItems())) {
-            filter.getItems().setAll(options);
-            filter.setValue(choice);
-        }
+        updateChoices(data, choice);
         navigation(data, choice);
-        emptyTitle.setText(emptyVault ? "Create your first item" : "No matching items");
-        emptyText.setText(emptyVault ? "Save a login to get started." : "Try another search or category.");
-        emptyAction.setText(emptyVault ? "New item" : "Clear filters");
+        emptyIcon.setContent(notesOnly ? "M2 1 H18 L26 9 V29 H2 Z M17 1 V10 H26 M8 16 H20 M8 22 H16"
+                : "M2 9 H26 V28 H2 Z M7 9 V6 A7 7 0 0 1 21 6 V9 M14 16 V21");
+        emptyTitle.setText(emptyVault ? (notesOnly ? "Create your first note" : "Create your first item")
+                : (notesOnly ? "No matching notes" : "No matching items"));
+        emptyText.setText(emptyVault ? (notesOnly ? "Keep private text in an encrypted note." : "Save a login or a secure note.")
+                : "Try another search or category.");
+        emptyAction.setText(emptyVault ? add.getText() : "Clear filters");
         emptyAction.setVisible(true);
         table.getSelectionModel().clearSelection();
         table.getItems().setAll(data.items());
@@ -167,11 +261,29 @@ final class VaultController {
         select(selected());
     }
 
+    private void updateChoices(Listing data, Category choice) {
+        choices = List.copyOf(data.counts().keySet());
+        var options = new ArrayList<>(choices);
+        options.addFirst(Category.ALL);
+        if (!options.equals(filter.getItems())) filter.getItems().setAll(options);
+        filter.setValue(choice);
+    }
+
+    private SVGPath icon(String path) {
+        var shape = new SVGPath();
+        shape.setContent(path);
+        shape.getStyleClass().add("icon");
+        return shape;
+    }
+
     private void navigation(Listing data, Category choice) {
-        var grid = new SVGPath();
-        grid.setContent("M0 0 H6 V6 H0 Z M10 0 H16 V6 H10 Z M0 10 H6 V16 H0 Z M10 10 H16 V16 H10 Z");
-        grid.getStyleClass().add("icon");
-        navButton(all, grid, "All items", data.total(), Category.ALL.equals(choice));
+        boolean managing = categoryPage != null;
+        navButton(all, icon("M0 0 H6 V6 H0 Z M10 0 H16 V6 H10 Z M0 10 H6 V16 H0 Z M10 10 H16 V16 H10 Z"),
+                "All items", data.itemCount(), !managing && !notesOnly);
+        navButton(notes, icon("M1 1 H10 L15 6 V18 H1 Z M10 1 V6 H15 M5 10 H11 M5 14 H9"),
+                "Secure Notes", data.noteCount(), !managing && notesOnly);
+        navButton(manage, icon("M0 2 H6 L9 5 H17 V16 H0 Z M0 8 H17"),
+                "Categories", Math.max(0, data.groups().size() - 1), managing);
         categories.getChildren().clear();
         data.counts().forEach((category, count) -> {
             var button = new Button();
@@ -179,7 +291,10 @@ final class VaultController {
             var dot = new Region();
             dot.getStyleClass().addAll("category-dot", "dot-" + category.id());
             navButton(button, dot, category.name(), count, category.equals(choice));
-            button.setOnAction(e -> filter.setValue(category));
+            button.setOnAction(e -> {
+                if (categoryPage != null) showItems(false, category);
+                else filter.setValue(category);
+            });
             categories.getChildren().add(button);
         });
     }
@@ -191,9 +306,13 @@ final class VaultController {
         amount.getStyleClass().addAll("muted", "small");
         var iconBox = new StackPane(symbol);
         iconBox.setMinWidth(16);
-        var row = new HBox(10, iconBox, new Label(text), spacer, amount);
+        var name = new Label(text);
+        name.setMinWidth(0);
+        amount.setMinWidth(Region.USE_PREF_SIZE);
+        var row = new HBox(8, iconBox, name, spacer, amount);
         row.setAlignment(Pos.CENTER_LEFT);
-        row.setPrefWidth(158);
+        row.setPrefWidth(150);
+        row.maxWidthProperty().bind(button.widthProperty().subtract(24));
         button.setGraphic(row);
         button.setAccessibleText(text + ", " + count);
         button.getStyleClass().setAll("button", "nav");
@@ -202,7 +321,7 @@ final class VaultController {
 
     @FXML private void emptyAction() {
         if (emptyVault) add();
-        else all();
+        else reset(null);
     }
 
     private void select(Item item) {
@@ -243,13 +362,17 @@ final class VaultController {
         inspector.getChildren().clear();
     }
 
-    @FXML private void add() { edit(null); }
+    @FXML private void add() { openEditor(null, notesOnly ? EntryType.NOTE : EntryType.LOGIN); }
 
-    void edit(LoginData data) {
+    @FXML private void addNote() { openEditor(null, EntryType.NOTE); }
+
+    void edit(EntryData data) { openEditor(data, data.type()); }
+
+    private void openEditor(EntryData data, EntryType type) {
         if (writing || editor != null) return;
         clearDetails();
         try {
-            editor = new EditorController(this, choices, filter.getValue(), data);
+            editor = new EditorController(this, choices, filter.getValue(), data, type);
             modal(Navigator.load("editor", editor));
         } catch (IOException e) {
             editor = null;
@@ -258,7 +381,7 @@ final class VaultController {
         }
     }
 
-    void save(LoginData data, boolean editing) {
+    void save(EntryData data, boolean editing) {
         if (writing) return;
         UUID id = editing ? selected().id() : null;
         writing = true;
@@ -278,15 +401,17 @@ final class VaultController {
 
     void confirmDelete() {
         UUID id = selected().id();
+        boolean note = selected().type() == EntryType.NOTE;
         clearDetails();
-        Label heading = new Label("Delete this item?");
+        Label heading = new Label(note ? "Delete this note?" : "Delete this item?");
         heading.getStyleClass().add("subheading");
-        Label warning = new Label("This permanently removes the saved login and note.");
+        Label warning = new Label(note ? "This permanently removes the encrypted note."
+                : "This permanently removes the saved login and note.");
         warning.setWrapText(true);
         Button cancel = new Button("Cancel");
         cancel.setCancelButton(true);
         cancel.setOnAction(e -> dismiss());
-        Button remove = new Button("Delete item");
+        Button remove = new Button(note ? "Delete note" : "Delete item");
         remove.setId("confirmDelete");
         remove.getStyleClass().add("danger");
         var actions = new HBox(12, cancel, remove);
@@ -316,12 +441,18 @@ final class VaultController {
         cancel.requestFocus();
     }
 
-    private void modal(Node node) {
+    void modal(Node node) {
         debounce.stop();
         cancelList.run();
         table.setDisable(false);
         workspace.setDisable(true);
         overlay.getChildren().setAll(node);
+        node.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ENTER && event.getTarget() instanceof Button button) {
+                event.consume();
+                button.fire();
+            }
+        });
         visible(overlay, true);
         Platform.runLater(() -> {
             Node title = node.lookup("#title");
@@ -332,11 +463,15 @@ final class VaultController {
     void dismiss() {
         if (writing) return;
         clearModal();
+        if (categoryPage != null) {
+            categoryPage.focus();
+            return;
+        }
         table.requestFocus();
         refresh(selected() == null ? null : selected().id());
     }
 
-    private void clearModal() {
+    void clearModal() {
         if (editor != null) editor.clear();
         editor = null;
         clearDetails();
@@ -357,6 +492,7 @@ final class VaultController {
         debounce.stop();
         tasks.close();
         if (overlay != null) clearModal();
+        if (categoryPage != null) categoryPage.clear();
         if (table != null) {
             table.getSelectionModel().clearSelection();
             table.getItems().clear();

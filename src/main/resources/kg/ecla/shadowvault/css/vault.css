@@ -240,3 +240,20 @@
 }
 .button.primary:focused { -fx-border-color: white; -fx-border-width: 2; }
 .text-input:invalid, .combo-box:invalid { -fx-border-color: -sv-bad; }
+.text-area.note-editor { -fx-min-height: 246; -fx-pref-height: 246; }
+.text-area.category-description { -fx-min-height: 116; -fx-pref-height: 116; }
+.note-body { -fx-line-spacing: 4; }
+.paper { -fx-background-color: #1D3835; }
+.paper-icon { -fx-stroke: -sv-good; -fx-stroke-width: 1.5; }
+.folder-symbol {
+    -fx-min-width: 50; -fx-max-width: 50; -fx-min-height: 50;
+    -fx-background-color: #332945; -fx-background-radius: 12;
+}
+.folder-symbol .icon { -fx-stroke: #CBB5FF; }
+.count-tile { -fx-background-color: -sv-raised; -fx-background-radius: 10; -fx-padding: 12; }
+.nav-scroll .button.nav { -fx-pref-height: 38; -fx-min-height: 38; }
+.nav-scroll .scroll-bar:vertical { -fx-pref-width: 8; }
+.nav-scroll .scroll-bar .increment-arrow, .nav-scroll .scroll-bar .decrement-arrow { -fx-padding: 0; }
+.nav-scroll .scroll-bar .increment-button, .nav-scroll .scroll-bar .decrement-button { -fx-padding: 1; }
+.button.nav.active:hover { -fx-background-color: #403254; }
+.table-row-cell:filled:selected .chip { -fx-background-color: #493963; -fx-text-fill: #E8DBFF; }

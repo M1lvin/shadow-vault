@@ -5,16 +5,19 @@
 <StackPane fx:id="shell" xmlns:fx="http://javafx.com/fxml/1">
     <BorderPane fx:id="workspace">
         <left>
-            <VBox styleClass="sidebar" prefWidth="216" minWidth="216" maxWidth="216" spacing="12">
+            <VBox styleClass="sidebar" prefWidth="216" minWidth="216" maxWidth="216" spacing="8">
                 <HBox alignment="CENTER_LEFT" spacing="10" styleClass="brand">
                     <fx:include source="../icons/brand.fxml"/>
                     <Label text="SHADOW VAULT" styleClass="brand-name"/>
                 </HBox>
                 <Label styleClass="section-label" text="MY VAULT"/>
                 <Button fx:id="all" styleClass="nav" onAction="#all" maxWidth="Infinity" accessibleText="All items"/>
-                <Label styleClass="section-label" text="CATEGORIES"/>
-                <VBox fx:id="categories" spacing="4"/>
-                <Region VBox.vgrow="ALWAYS"/>
+                <Button fx:id="notes" styleClass="nav" onAction="#notes" maxWidth="Infinity" accessibleText="Secure Notes"/>
+                <Button fx:id="manage" styleClass="nav" onAction="#manage" maxWidth="Infinity" accessibleText="Categories"/>
+                <Label styleClass="section-label" text="FILTER BY CATEGORY"/>
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" minHeight="0" VBox.vgrow="ALWAYS" styleClass="nav-scroll">
+                    <VBox fx:id="categories" spacing="2"/>
+                </ScrollPane>
                 <HBox alignment="CENTER_LEFT" styleClass="account" spacing="10">
                     <Label fx:id="avatar" styleClass="avatar"/>
                     <VBox HBox.hgrow="ALWAYS" minWidth="0" spacing="3">
@@ -31,49 +34,54 @@
             </VBox>
         </left>
         <center>
-            <VBox styleClass="content-area" spacing="20" minWidth="0">
-                <HBox alignment="CENTER_LEFT" spacing="12">
-                    <Label text="All items" styleClass="heading"/>
-                    <Label fx:id="counter" styleClass="chip"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Button fx:id="add" text="New item" styleClass="primary" onAction="#add">
-                        <graphic><SVGPath styleClass="icon" content="M0 7 H14 M7 0 V14"/></graphic>
-                    </Button>
-                </HBox>
-                <HBox spacing="12" alignment="CENTER_LEFT">
-                    <StackPane HBox.hgrow="ALWAYS" alignment="CENTER_LEFT">
-                        <TextField fx:id="search" promptText="Search by title or website" styleClass="search" accessibleText="Search by title or website"/>
-                        <HBox mouseTransparent="true" maxWidth="44" alignment="CENTER">
-                            <SVGPath styleClass="icon,search-icon" content="M12 12 L17 17 M14 7 A7 7 0 1 1 0 7 A7 7 0 1 1 14 7"/>
-                        </HBox>
-                    </StackPane>
-                    <ComboBox fx:id="filter" prefWidth="192" accessibleText="Filter by category"/>
-                    <Button fx:id="view" text="View item" onAction="#view" styleClass="secondary"/>
-                </HBox>
-                <Label fx:id="status" managed="false" visible="false" styleClass="error" wrapText="true"/>
-                <HBox VBox.vgrow="ALWAYS" spacing="16" minHeight="0">
-                    <StackPane fx:id="tablePanel" HBox.hgrow="ALWAYS" minWidth="0" styleClass="panel">
-                        <TableView fx:id="table" fixedCellSize="52" minWidth="0" accessibleText="Vault items">
-                            <columns>
-                                <TableColumn fx:id="nameColumn" text="ITEM" sortable="false" reorderable="false" minWidth="150" prefWidth="245"/>
-                                <TableColumn fx:id="categoryColumn" text="CATEGORY" sortable="false" reorderable="false" minWidth="142" maxWidth="180" prefWidth="152"/>
-                                <TableColumn fx:id="dateColumn" text="UPDATED" sortable="false" reorderable="false" minWidth="116" maxWidth="146" prefWidth="124"/>
-                            </columns>
-                            <placeholder>
-                                <VBox alignment="CENTER" spacing="12">
-                                    <StackPane styleClass="empty-symbol">
-                                        <SVGPath styleClass="icon" content="M2 9 H26 V28 H2 Z M7 9 V6 A7 7 0 0 1 21 6 V9 M14 16 V21"/>
-                                    </StackPane>
-                                    <Label fx:id="emptyTitle" text="Loading items…" styleClass="subheading"/>
-                                    <Label fx:id="emptyText" styleClass="muted"/>
-                                    <Button fx:id="emptyAction" styleClass="primary" onAction="#emptyAction" visible="false"/>
-                                </VBox>
-                            </placeholder>
-                        </TableView>
-                    </StackPane>
-                    <StackPane fx:id="inspector" prefWidth="320" minWidth="320" maxWidth="320"/>
-                </HBox>
-            </VBox>
+            <StackPane fx:id="pages" minWidth="0" minHeight="0">
+                <VBox fx:id="itemsPage" styleClass="content-area" spacing="20" minWidth="0">
+                    <HBox alignment="CENTER_LEFT" spacing="12">
+                        <Label fx:id="pageTitle" text="All items" styleClass="heading"/>
+                        <Label fx:id="counter" styleClass="chip"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="addNote" text="New note" onAction="#addNote">
+                            <graphic><SVGPath styleClass="icon" content="M1 1 H11 L16 6 V19 H1 Z M10 1 V7 H16 M5 11 H12 M5 15 H10"/></graphic>
+                        </Button>
+                        <Button fx:id="add" text="New login" styleClass="primary" onAction="#add">
+                            <graphic><SVGPath styleClass="icon" content="M0 7 H14 M7 0 V14"/></graphic>
+                        </Button>
+                    </HBox>
+                    <HBox spacing="12" alignment="CENTER_LEFT">
+                        <StackPane HBox.hgrow="ALWAYS" alignment="CENTER_LEFT">
+                            <TextField fx:id="search" promptText="Search by title or website" styleClass="search" accessibleText="Search by title or website"/>
+                            <HBox mouseTransparent="true" maxWidth="44" alignment="CENTER">
+                                <SVGPath styleClass="icon,search-icon" content="M12 12 L17 17 M14 7 A7 7 0 1 1 0 7 A7 7 0 1 1 14 7"/>
+                            </HBox>
+                        </StackPane>
+                        <ComboBox fx:id="filter" prefWidth="192" accessibleText="Filter by category"/>
+                        <Button fx:id="view" text="View item" onAction="#view" styleClass="secondary"/>
+                    </HBox>
+                    <Label fx:id="status" managed="false" visible="false" styleClass="error" wrapText="true"/>
+                    <HBox VBox.vgrow="ALWAYS" spacing="16" minHeight="0">
+                        <StackPane fx:id="tablePanel" HBox.hgrow="ALWAYS" minWidth="0" styleClass="panel">
+                            <TableView fx:id="table" fixedCellSize="52" minWidth="0" accessibleText="Vault items">
+                                <columns>
+                                    <TableColumn fx:id="nameColumn" text="ITEM" sortable="false" reorderable="false" minWidth="150" prefWidth="245"/>
+                                    <TableColumn fx:id="categoryColumn" text="CATEGORY" sortable="false" reorderable="false" minWidth="142" maxWidth="180" prefWidth="152"/>
+                                    <TableColumn fx:id="dateColumn" text="UPDATED" sortable="false" reorderable="false" minWidth="116" maxWidth="146" prefWidth="124"/>
+                                </columns>
+                                <placeholder>
+                                    <VBox alignment="CENTER" spacing="12">
+                                        <StackPane styleClass="empty-symbol">
+                                            <SVGPath fx:id="emptyIcon" styleClass="icon" content="M2 9 H26 V28 H2 Z M7 9 V6 A7 7 0 0 1 21 6 V9 M14 16 V21"/>
+                                        </StackPane>
+                                        <Label fx:id="emptyTitle" text="Loading items…" styleClass="subheading"/>
+                                        <Label fx:id="emptyText" styleClass="muted"/>
+                                        <Button fx:id="emptyAction" styleClass="primary" onAction="#emptyAction" visible="false"/>
+                                    </VBox>
+                                </placeholder>
+                            </TableView>
+                        </StackPane>
+                        <StackPane fx:id="inspector" prefWidth="320" minWidth="320" maxWidth="320"/>
+                    </HBox>
+                </VBox>
+            </StackPane>
         </center>
     </BorderPane>
     <StackPane fx:id="overlay" styleClass="scrim" managed="false" visible="false"/>

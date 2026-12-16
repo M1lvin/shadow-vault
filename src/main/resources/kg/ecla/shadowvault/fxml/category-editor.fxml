@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox fx:id="form" xmlns:fx="http://javafx.com/fxml/1" styleClass="dialog-card" maxWidth="484" maxHeight="-Infinity" spacing="16">
+    <Label fx:id="heading" styleClass="heading"/>
+    <VBox spacing="6">
+        <Label text="Name" styleClass="field-label"/>
+        <TextField fx:id="name" promptText="Category name" accessibleText="Category name"/>
+    </VBox>
+    <VBox spacing="6">
+        <Label text="Description (optional)" styleClass="field-label"/>
+        <TextArea fx:id="description" styleClass="category-description" accessibleText="Category description"
+                  promptText="What belongs in this category?" wrapText="true"/>
+    </VBox>
+    <Label styleClass="muted,small" text="Names and descriptions are visible in the database." wrapText="true"/>
+    <Label fx:id="message" styleClass="error" minHeight="18" wrapText="true"/>
+    <HBox spacing="10" alignment="CENTER_RIGHT">
+        <Button text="Cancel" fx:id="cancel" cancelButton="true" onAction="#cancel"/>
+        <Button text="Save category" fx:id="save" defaultButton="true" onAction="#save" styleClass="primary"/>
+    </HBox>
+</VBox>

@@ -3,21 +3,32 @@ package kg.ecla.shadowvault.controller;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import kg.ecla.shadowvault.model.LoginData;
+import javafx.scene.layout.VBox;
+import kg.ecla.shadowvault.model.EntryData;
+import kg.ecla.shadowvault.model.NoteData;
 
 final class DetailsController {
-    @FXML private Label title, website, category, password, login, note;
-    @FXML private Button reveal, close;
+    @FXML private Label title, website, category, password, login, note, detailsHeading, noteLabel;
+    @FXML private VBox credentials;
+    @FXML private Button reveal, close, edit;
     private final VaultController vault;
-    private LoginData data;
+    private EntryData data;
     private boolean shown;
 
-    DetailsController(VaultController vault, LoginData data) {
+    DetailsController(VaultController vault, EntryData data) {
         this.vault = vault;
         this.data = data;
     }
 
     @FXML private void initialize() {
+        if (data instanceof NoteData) {
+            credentials.setManaged(false);
+            credentials.setVisible(false);
+            detailsHeading.setText("SECURE NOTE");
+            noteLabel.setText("Content");
+            note.getStyleClass().add("note-body");
+            edit.setText("Edit note");
+        }
         title.setText(data.title());
         website.setText(data.website().isEmpty() ? "—" : data.website());
         category.setText(data.category().name());

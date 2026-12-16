@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
 <VBox fx:id="editor" xmlns:fx="http://javafx.com/fxml/1" styleClass="dialog-card" maxWidth="536" maxHeight="-Infinity" spacing="14">
     <Label fx:id="heading" styleClass="heading"/>
     <GridPane hgap="12" vgap="7">
@@ -14,20 +13,27 @@
         <TextField fx:id="title" promptText="Item name" accessibleText="Title" GridPane.rowIndex="1"/>
         <ComboBox fx:id="category" accessibleText="Category" GridPane.rowIndex="1" GridPane.columnIndex="1" maxWidth="Infinity"/>
     </GridPane>
-    <VBox spacing="6">
-        <Label text="Website (optional)" styleClass="field-label"/>
-        <TextField fx:id="website" accessibleText="Website" promptText="https://example.com" />
+    <VBox fx:id="loginFields" spacing="14">
+        <VBox spacing="6">
+            <Label text="Website (optional)" styleClass="field-label"/>
+            <TextField fx:id="website" accessibleText="Website" promptText="https://example.com" />
+        </VBox>
+        <VBox spacing="6">
+            <Label text="Login" styleClass="field-label"/>
+            <TextField fx:id="login" accessibleText="Login" promptText="Username or email"/>
+        </VBox>
+        <VBox spacing="6">
+            <Label text="Password" styleClass="field-label"/>
+            <PasswordField fx:id="password" accessibleText="Password" promptText="Enter a password"/>
+        </VBox>
     </VBox>
+    <Label fx:id="privacy" styleClass="muted,small" text="Content is encrypted. Keep the title free of sensitive details." wrapText="true"/>
     <VBox spacing="6">
-        <Label text="Login" styleClass="field-label"/>
-        <TextField fx:id="login" accessibleText="Login" promptText="Username or email"/>
-    </VBox>
-    <VBox spacing="6">
-        <Label text="Password" styleClass="field-label"/>
-        <PasswordField fx:id="password" accessibleText="Password" promptText="Enter a password"/>
-    </VBox>
-    <VBox spacing="6">
-        <Label text="Note (optional)" styleClass="field-label"/>
+        <HBox alignment="CENTER_LEFT">
+            <Label fx:id="noteLabel" text="Note (optional)" styleClass="field-label"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="length" styleClass="muted,small"/>
+        </HBox>
         <TextArea fx:id="note" accessibleText="Note" wrapText="true" prefRowCount="2" promptText="Add a private note"/>
     </VBox>
     <Label fx:id="message" styleClass="error" minHeight="18" wrapText="true"/>

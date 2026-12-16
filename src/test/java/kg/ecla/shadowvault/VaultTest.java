@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import kg.ecla.shadowvault.db.*;
 import kg.ecla.shadowvault.model.*;
 import kg.ecla.shadowvault.security.PasswordHasher;
@@ -57,6 +58,142 @@ class VaultTest {
         Session session = auth.login("Owner", password()).session();
         assertTrue(auth.isCurrent(session));
         return session;
+    }
+
+    private List<String> encrypted(UUID id) throws SQLException {
+        return db.transaction(c -> {
+            try (var ps = c.prepareStatement("""
+                    SELECT encrypted_login, encrypted_password, encrypted_note
+                    FROM vault_entries WHERE id=?
+                    """)) {
+                ps.setString(1, id.toString());
+                try (var rs = ps.executeQuery()) {
+                    assertTrue(rs.next());
+                    return List.of(rs.getString(1), rs.getString(2), rs.getString(3));
+                }
+            }
+        });
+    }
+
+    @Test void categoryNamesAreCanonicalAndDuplicatesAreRejected() throws Exception {
+        register();
+        var s = login();
+        int original = vault.categories(s).size();
+        var group = vault.saveCategory(s, null, "   Проект   A   ", " A description ");
+        assertEquals("Проект A", group.name());
+        assertEquals("A description", vault.categories(s).stream()
+                .filter(g -> group.equals(g.category())).findFirst().orElseThrow().description());
+        for (String invalid : List.of("", "  ", "a".repeat(65), "ПРОЕКТ A", " Work  ",
+                "Uncategorized", "all categories")) {
+            assertThrows(ValidationException.class, () -> vault.saveCategory(s, null, invalid, ""));
+        }
+        assertThrows(ValidationException.class, () -> vault.saveCategory(s, group, "personal", ""));
+        assertThrows(ValidationException.class, () -> vault.saveCategory(s, group, "Test", "a".repeat(501)));
+        assertThrows(ValidationException.class, () -> vault.deleteCategory(s, Category.NONE));
+        var renamed = vault.saveCategory(s, group, "O'Brien's archive", "Renamed");
+        assertEquals(group.id(), renamed.id());
+        assertTrue(vault.categories(s).contains(new CategorySummary(renamed, "Renamed", 0, 0)));
+        vault.deleteCategory(s, renamed);
+        assertEquals(original, vault.categories(s).size());
+    }
+
+    @Test void mixedEntriesSurviveCategoryChangesWithoutReEncryption() throws Exception {
+        register();
+        var s = login();
+        var group = vault.saveCategory(s, null, "Seminar", "");
+        UUID loginId = vault.create(s, new LoginData("Login", "https://example.test", group, "test", "sample", ""));
+        UUID noteId = vault.create(s, new NoteData("Checklist", Category.NONE, "Private line"));
+        var beforeLogin = encrypted(loginId);
+        var beforeNote = encrypted(noteId);
+        vault.update(s, noteId, new NoteData("Checklist", group, "Private line"));
+        assertEquals(beforeNote, encrypted(noteId));
+        assertTrue(vault.categories(s).contains(new CategorySummary(group, "", 2, 1)));
+        var renamed = vault.saveCategory(s, group, "Workshop", "Two items");
+        var all = vault.list(s, "", renamed);
+        assertEquals(2, all.items().size());
+        assertTrue(all.items().stream().allMatch(i -> renamed.equals(i.category())));
+        assertEquals(1, vault.list(s, "", renamed, true).counts().get(renamed));
+        assertEquals(2, all.counts().get(renamed));
+        assertThrows(SQLException.class, () -> vault.update(s, loginId, new NoteData("Change", renamed, "No")));
+        vault.deleteCategory(s, renamed);
+        var unassigned = vault.list(s, "", Category.NONE);
+        assertEquals(2, unassigned.items().size());
+        assertEquals(2, unassigned.counts().get(Category.NONE));
+        assertEquals(noteId, vault.list(s, "", Category.NONE, true).items().getFirst().id());
+        assertEquals(Category.NONE, vault.read(s, noteId).category());
+        assertEquals(Category.NONE, vault.read(s, loginId).category());
+        assertEquals(beforeNote, encrypted(noteId));
+        assertEquals(beforeLogin, encrypted(loginId));
+    }
+
+    @Test void secureNotesAreEncryptedSearchableByTitleAndPersistAcrossReopen() throws Exception {
+        register();
+        var s = login();
+        String body = "  Вымышленный текст  \n\n\tsecond line with spaces   \n";
+        var note = new NoteData("Review %_notes", Category.NONE, body);
+        UUID id = vault.create(s, note);
+        vault.create(s, new LoginData("Other", "https://review.example", Category.NONE, "a", "b", "c"));
+        var results = vault.list(s, "review", Category.ALL, true);
+        assertEquals(1, results.total());
+        assertEquals(1, results.items().size());
+        assertEquals(EntryType.NOTE, results.items().getFirst().type());
+        assertEquals(2, vault.list(s, "review", Category.ALL).items().size());
+        assertTrue(vault.list(s, "second line", Category.ALL, true).items().isEmpty());
+        assertEquals(id, vault.list(s, "%_", Category.NONE, true).items().getFirst().id());
+        assertFalse(note.toString().contains(body));
+        var raw = encrypted(id);
+        assertEquals(3, raw.stream().distinct().count());
+        for (int i = 0; i < raw.size(); i++) {
+            assertFalse(raw.get(i).contains("second line"));
+            int bytes = java.util.Base64.getDecoder().decode(raw.get(i)).length;
+            assertEquals(28 + (i == 2 ? body.getBytes(java.nio.charset.StandardCharsets.UTF_8).length : 0), bytes);
+        }
+        assertEquals(note, vault.read(s, id));
+        var revised = new NoteData("Edited", Category.NONE, body + "\n ");
+        vault.update(s, id, revised);
+        assertNotEquals(raw.get(2), encrypted(id).get(2));
+        auth.logout();
+        db.close();
+        db.open();
+        services(10);
+        var reopened = login();
+        assertEquals(revised, vault.read(reopened, id));
+        vault.delete(reopened, id);
+        assertEquals(0, vault.list(reopened, "", Category.ALL, true).total());
+        assertEquals(1, vault.list(reopened, "", Category.ALL).total());
+    }
+
+    @Test void noteRulesAreIndependentOfLoginRules() {
+        for (String invalid : List.of("", "   \t\n", "x".repeat(VaultService.NOTE_LIMIT + 1))) {
+            assertThrows(ValidationException.class, () -> VaultService.validate(
+                    new NoteData("Title", Category.NONE, invalid)));
+        }
+        assertThrows(ValidationException.class, () -> VaultService.validate(new NoteData(" ", Category.NONE, "x")));
+        assertThrows(ValidationException.class, () -> VaultService.validate(
+                new LoginData("Title", "", Category.NONE, "", "pwd", "x")));
+        assertThrows(ValidationException.class, () -> VaultService.validate(
+                new LoginData("Title", "", Category.NONE, "username", "", "x")));
+        var max = new NoteData("Title", Category.NONE, "ж".repeat(VaultService.NOTE_LIMIT));
+        assertEquals(max, VaultService.validate(max));
+    }
+
+    @Test void oldSessionCannotAccessNotesOrManageCategories() throws Exception {
+        register();
+        var s = login();
+        var group = vault.saveCategory(s, null, "Local", "");
+        var note = new NoteData("Draft", group, "Example");
+        var id = vault.create(s, note);
+        auth.logout();
+        assertThrows(IllegalStateException.class, () -> vault.categories(s));
+        assertThrows(IllegalStateException.class, () -> vault.saveCategory(s, null, "New", ""));
+        assertThrows(IllegalStateException.class, () -> vault.saveCategory(s, group, "Edited", ""));
+        assertThrows(IllegalStateException.class, () -> vault.deleteCategory(s, group));
+        assertThrows(IllegalStateException.class, () -> vault.list(s, "", Category.ALL, true));
+        assertThrows(IllegalStateException.class, () -> vault.read(s, id));
+        assertThrows(IllegalStateException.class, () -> vault.create(s, note));
+        assertThrows(IllegalStateException.class, () -> vault.update(s, id, note));
+        assertThrows(IllegalStateException.class, () -> vault.delete(s, id));
+        assertEquals(note, vault.read(login(), id));
     }
 
     // Only fixed test statements reach this helper.

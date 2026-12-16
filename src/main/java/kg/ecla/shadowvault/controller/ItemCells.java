@@ -6,7 +6,9 @@ import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import kg.ecla.shadowvault.model.Category;
+import kg.ecla.shadowvault.model.EntryType;
 import kg.ecla.shadowvault.model.Item;
+import javafx.scene.shape.SVGPath;
 
 final class ItemCells {
     private ItemCells() {}
@@ -27,10 +29,13 @@ final class ItemCells {
 
     private static final class NameCell extends TableCell<Item, Item> {
         private final Label badge = new Label(), title = new Label(), url = new Label();
+        private final SVGPath paper = new SVGPath();
         private final HBox row;
 
         NameCell() {
             badge.getStyleClass().add("avatar");
+            paper.setContent("M1 1 H11 L16 6 V19 H1 Z M10 1 V7 H16 M5 11 H12 M5 15 H10");
+            paper.getStyleClass().addAll("icon", "paper-icon");
             title.getStyleClass().add("field-label");
             url.getStyleClass().addAll("small", "muted");
             VBox text = new VBox(1, title, url);
@@ -50,10 +55,12 @@ final class ItemCells {
                 setGraphic(null);
                 return;
             }
-            badge.setText(initial(item.title()));
+            boolean note = item.type() == EntryType.NOTE;
+            badge.setText(note ? "" : initial(item.title()));
+            badge.setGraphic(note ? paper : null);
+            badge.getStyleClass().setAll("label", "avatar", note ? "paper" : "login-badge");
             title.setText(item.title());
-            url.setText(item.website());
-            url.setManaged(!item.website().isBlank());
+            url.setText(note ? "Secure note" : item.website().isBlank() ? "Login" : "Login  ·  " + item.website());
             setGraphic(row);
         }
     }
@@ -61,7 +68,10 @@ final class ItemCells {
     private static final class CategoryCell extends TableCell<Item, Category> {
         private final Label label = new Label();
 
-        CategoryCell() { label.getStyleClass().add("chip"); }
+        CategoryCell() {
+            label.getStyleClass().add("chip");
+            label.maxWidthProperty().bind(widthProperty().subtract(24));
+        }
 
         @Override protected void updateItem(Category category, boolean empty) {
             super.updateItem(category, empty);

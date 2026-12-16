@@ -12,9 +12,12 @@ import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.image.PixelFormat;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.model.Category;
+import kg.ecla.shadowvault.model.EntryType;
 import kg.ecla.shadowvault.model.Item;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
@@ -90,6 +93,20 @@ class FxScenarioIT {
     private void type(String field, String value) throws Exception {
         fx(() -> {
             ((TextInputControl) node(field)).setText(value);
+            return null;
+        });
+    }
+
+    private void key(String field, KeyCode code) throws Exception {
+        key(field, code, false);
+    }
+
+    private void key(String field, KeyCode code, boolean controlDown) throws Exception {
+        fx(() -> {
+            stage.getScene().getRoot().applyCss();
+            Node target = node(field);
+            target.requestFocus();
+            target.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, controlDown, false, false));
             return null;
         });
     }
@@ -231,6 +248,173 @@ class FxScenarioIT {
         }
         assertTrue(fx(() -> node("submit").isDisabled() && label("message").contains("Try again")));
         snapshot("locked");
+    }
+
+    private void waitForGroup(String expected) throws Exception {
+        until("category details", () -> node("categoryDetails") != null && node("categoryDetails").isVisible()
+                && node("groupName") != null && !node("newCategory").isDisabled() && label("groupName").equals(expected));
+    }
+
+    private void waitForItems(int expected) throws Exception {
+        until("item list", () -> node("table") != null && !table().isDisabled()
+                && table().getItems().size() == expected && !node("overlay").isVisible());
+    }
+
+    private void waitForNote(String title) throws Exception {
+        until("note details", () -> node("detailsHeading") != null
+                && node("note") instanceof Label && node("title") instanceof Label
+                && label("detailsHeading").equals("SECURE NOTE") && label("title").equals(title));
+    }
+
+    @Test void categoriesAndSecureNotes() throws Exception {
+        open();
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        type("confirmation", "temporary test phrase");
+        press("submit");
+        until("sign in", () -> node("confirmGroup") != null && !node("confirmGroup").isVisible());
+        signIn();
+        press("manage");
+        waitForGroup("Personal");
+        press("newCategory");
+        type("name", " Work ");
+        press("save");
+        until("duplicate category", () -> label("message").contains("already exists"));
+        type("name", "Fieldwork");
+        type("description", "Trip planning, research notes and field accounts.");
+        key("description", KeyCode.TAB);
+        assertTrue(fx(() -> stage.getScene().getFocusOwner() == node("cancel")));
+        key("save", KeyCode.ENTER);
+        waitForGroup("Fieldwork");
+        press("editCategory");
+        type("name", "Discarded change");
+        key("name", KeyCode.ESCAPE);
+        until("cancel category edit", () -> !node("overlay").isVisible());
+        waitForGroup("Fieldwork");
+        press("showGroup");
+        waitForItems(0);
+        press("add");
+        Category group = fx(() -> (Category) ((ComboBox<?>) node("category")).getValue());
+        assertEquals("Fieldwork", group.name());
+        type("title", "Field archive");
+        type("website", "https://archive.example");
+        type("login", "demo@example.test");
+        type("password", "fixture value");
+        press("save");
+        waitForItems(1);
+        press("notes");
+        waitForItems(0);
+        until("notes placeholder", () -> node("emptyAction") != null && label("emptyTitle").contains("first note"));
+        snapshot("notes-empty");
+        press("emptyAction");
+        type("title", "Packing list");
+        category("category", group);
+        type("note", "   \n");
+        press("save");
+        assertTrue(fx(() -> !label("message").isBlank()));
+        String body = "  Friday field visit\n\nBring the following\n\n• Notebook and pencils\n• Trail map\n• Water bottle\n\nMeet at the north gate.  \n";
+        type("note", body);
+        assertTrue(fx(() -> label("message").isBlank()));
+        snapshot("note-editor");
+        press("save");
+        waitForNote("Packing list");
+        assertTrue(fx(() -> body.equals(label("note"))));
+        assertFalse(fx(() -> node("credentials").isVisible()));
+        type("search", "north gate");
+        waitForItems(0);
+        type("search", "packing");
+        waitForNote("Packing list");
+        press("edit");
+        String revised = body + "\nCheck the weather before leaving.  ";
+        type("title", "Field visit checklist");
+        type("note", revised);
+        key("note", KeyCode.ENTER, true);
+        waitForNote("Field visit checklist");
+        category("filter", group);
+        waitForNote("Field visit checklist");
+        press("manage");
+        waitForGroup("Fieldwork");
+        assertEquals("1", fx(() -> label("loginCount")));
+        assertEquals("1", fx(() -> label("noteCount")));
+        press("editCategory");
+        type("name", "Research");
+        type("description", "Field visits, project accounts and research notes.");
+        press("save");
+        waitForGroup("Research");
+        snapshot("categories");
+        press("back");
+        waitForNote("Field visit checklist");
+        assertEquals("Research", fx(() -> label("category")));
+        assertEquals("Research", fx(() -> ((ComboBox<?>) node("filter")).getValue().toString()));
+        snapshot("secure-notes");
+        assertTrue(fx(() -> table().getColumns().stream().mapToDouble(TableColumn::getWidth).sum()
+                <= table().getWidth() + 1), "All columns should fit after returning to the list");
+        press("all");
+        waitForItems(2);
+        assertTrue(fx(() -> table().getItems().stream().allMatch(i -> i.category().name().equals("Research"))));
+        fx(() -> {
+            table().getSelectionModel().select(table().getItems().stream()
+                    .filter(i -> i.type() == EntryType.NOTE).findFirst().orElseThrow());
+            return null;
+        });
+        waitForNote("Field visit checklist");
+        snapshot("mixed-vault");
+        Category renamed = fx(() -> table().getItems().getFirst().category());
+        category("filter", renamed);
+        waitForItems(2);
+        press("manage");
+        waitForGroup("Research");
+        press("deleteCategory");
+        assertTrue(fx(() -> label("impact").contains("2 items")));
+        snapshot("category-delete");
+        press("cancel");
+        waitForGroup("Research");
+        press("deleteCategory");
+        press("confirmCategoryDelete");
+        waitForGroup("Personal");
+        press("back");
+        waitForItems(2);
+        assertEquals(Category.ALL, fx(() -> ((ComboBox<?>) node("filter")).getValue()));
+        assertTrue(fx(() -> table().getItems().stream().allMatch(i -> i.category().equals(Category.NONE))));
+        press("notes");
+        waitForNote("Field visit checklist");
+        var oldNote = fx(() -> (Label) node("note"));
+        press("logout");
+        until("logged out", () -> node("submit") != null);
+        assertEquals("", fx(oldNote::getText));
+        assertTrue(fx(() -> node("note") == null && node("categoryTable") == null));
+        signIn();
+        press("notes");
+        waitForNote("Field visit checklist");
+        assertTrue(fx(() -> revised.equals(label("note"))));
+        assertEquals("Uncategorized", fx(() -> label("category")));
+        fx(() -> {
+            stage.setWidth(1024);
+            stage.setHeight(700);
+            return null;
+        });
+        until("narrow vault", () -> node("view").isVisible());
+        press("view");
+        waitForNote("Field visit checklist");
+        press("edit");
+        type("note", "Example line\n".repeat(550));
+        key("note", KeyCode.TAB);
+        assertTrue(fx(() -> stage.getScene().getFocusOwner() == node("cancel")));
+        snapshot("note-long");
+        assertTrue(fx(() -> node("save").localToScene(node("save").getBoundsInLocal()).getMaxY()
+                <= stage.getScene().getHeight()));
+        press("save");
+        waitForItems(1);
+        press("view");
+        waitForNote("Field visit checklist");
+        snapshot("note-long-details");
+        press("delete");
+        press("confirmDelete");
+        waitForItems(0);
+        assertEquals("0 notes", fx(() -> label("counter")));
+        press("all");
+        waitForItems(1);
+        assertEquals(EntryType.LOGIN, fx(() -> table().getItems().getFirst().type()));
     }
 
     @Test void callbackFromPreviousSessionIsDiscarded() throws Exception {

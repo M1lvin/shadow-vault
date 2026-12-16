@@ -2,8 +2,13 @@ package kg.ecla.shadowvault.controller;
 
 import java.util.Map;
 import javafx.css.PseudoClass;
+import javafx.scene.control.Button;
 import javafx.scene.control.Control;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import kg.ecla.shadowvault.service.ValidationException;
@@ -13,6 +18,29 @@ final class Forms {
     private record Position(VBox parent, int index) {}
 
     private Forms() {}
+
+    // Keep Enter for a new line and let Tab leave multi-line fields.
+    static void multilineKeys(TextArea text, Control previous, Button cancel, Button save) {
+        text.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.TAB && !e.isControlDown()) {
+                (e.isShiftDown() ? previous : cancel).requestFocus();
+                e.consume();
+            } else if (e.getCode() == KeyCode.ENTER && e.isControlDown()) {
+                save.fire();
+                e.consume();
+            }
+        });
+    }
+
+    static void clearOnEdit(Map<String, Control> fields, Label message) {
+        for (var control : fields.values()) {
+            if (control instanceof TextInputControl input) {
+                input.textProperty().addListener((_, _, _) -> {
+                    if (input.getPseudoClassStates().contains(INVALID)) reset(fields, message);
+                });
+            }
+        }
+    }
 
     static void reset(Map<String, Control> fields, Label message) {
         fields.values().forEach(field -> field.pseudoClassStateChanged(INVALID, false));
