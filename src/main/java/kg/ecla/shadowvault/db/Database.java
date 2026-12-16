@@ -1,0 +1,93 @@
+package kg.ecla.shadowvault.db;
+
+import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.OverlappingFileLockException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+
+import static java.nio.file.StandardOpenOption.CREATE;
+import static java.nio.file.StandardOpenOption.WRITE;
+
+public final class Database implements AutoCloseable {
+    @FunctionalInterface
+    public interface Work<T> {
+        T run(Connection connection) throws SQLException;
+    }
+
+    public static final class AlreadyOpen extends IOException {
+        AlreadyOpen() { super("This vault is already open. Close the other window and try again."); }
+    }
+
+    private final Path file;
+    private FileChannel lockChannel;
+
+    public Database(Path file) {
+        this.file = file.toAbsolutePath().normalize();
+    }
+
+    public synchronized void open() throws IOException, SQLException {
+        if (lockChannel != null) throw new AlreadyOpen();
+        Files.createDirectories(file.getParent());
+        var channel = FileChannel.open(file.resolveSibling(file.getFileName() + ".lock"), CREATE, WRITE);
+        try {
+            try {
+                if (channel.tryLock() == null) throw new AlreadyOpen();
+            } catch (OverlappingFileLockException ex) {
+                throw new AlreadyOpen();
+            }
+            lockChannel = channel;
+            transaction(c -> {
+                SchemaMigrator.migrate(c);
+                return null;
+            });
+        } catch (IOException | SQLException | RuntimeException e) {
+            lockChannel = null;
+            try { channel.close(); } catch (IOException other) { e.addSuppressed(other); }
+            throw e;
+        }
+    }
+
+    // DAOs borrow the connection only for the duration of this callback.
+    public synchronized <T> T transaction(Work<T> work) throws SQLException {
+        if (lockChannel == null) throw new IllegalStateException("Database is closed.");
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + file.toUri())) {
+            execute(c, "PRAGMA busy_timeout = 5000");
+            execute(c, "PRAGMA foreign_keys = ON");
+            try (var ps = c.prepareStatement("PRAGMA journal_mode = DELETE");
+                 var rs = ps.executeQuery()) {
+                if (!rs.next() || !"delete".equalsIgnoreCase(rs.getString(1))) {
+                    throw new SQLException("Cannot select DELETE journaling.");
+                }
+            }
+            c.setAutoCommit(false);
+            try {
+                T result = work.run(c);
+                c.commit();
+                return result;
+            } catch (SQLException | RuntimeException | Error e) {
+                try { c.rollback(); } catch (SQLException other) { e.addSuppressed(other); }
+                throw e;
+            }
+        }
+    }
+
+    static void execute(Connection c, String staticSql) throws SQLException {
+        try (var ps = c.prepareStatement(staticSql)) {
+            ps.execute();
+        }
+    }
+
+    static void requireOne(int changed) throws SQLException {
+        if (changed != 1) throw new SQLException("Expected exactly one changed row.");
+    }
+
+    @Override
+    public synchronized void close() throws IOException {
+        if (lockChannel != null) lockChannel.close();
+        lockChannel = null;
+    }
+}

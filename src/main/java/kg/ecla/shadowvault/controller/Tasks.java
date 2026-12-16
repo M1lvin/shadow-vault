@@ -1,0 +1,62 @@
+package kg.ecla.shadowvault.controller;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Future;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import javafx.application.Platform;
+import kg.ecla.shadowvault.AppContext;
+
+// One scope per screen. All mutable task bookkeeping belongs to the FX thread.
+final class Tasks implements AutoCloseable {
+    private final AppContext context;
+    private final BooleanSupplier current;
+    private final Set<Job<?>> jobs = new HashSet<>();
+    private boolean closed;
+
+    Tasks(AppContext context, BooleanSupplier current) {
+        this.context = context;
+        this.current = current;
+    }
+
+    <T> Runnable run(Callable<T> work, Consumer<T> success, Consumer<Exception> failure) {
+        if (closed) throw new IllegalStateException("Screen is closed.");
+        Job<T> job = new Job<>();
+        jobs.add(job);
+        job.future = context.submit(() -> {
+            try {
+                T result = work.call();
+                Platform.runLater(() -> job.publish(() -> success.accept(result)));
+            } catch (Exception e) {
+                Platform.runLater(() -> job.publish(() -> failure.accept(e)));
+            }
+        });
+        return job::cancel;
+    }
+
+    @Override
+    public void close() {
+        closed = true;
+        for (Job<?> job : Set.copyOf(jobs)) job.cancel();
+    }
+
+    // Authentication owns password arrays and must run its finally blocks.
+    void detachAuthentication() {
+        closed = true;
+        jobs.clear();
+    }
+
+    private final class Job<T> {
+        private Future<?> future;
+
+        void cancel() {
+            if (jobs.remove(this)) future.cancel(false);
+        }
+
+        void publish(Runnable callback) {
+            if (jobs.remove(this) && !closed && current.getAsBoolean()) callback.run();
+        }
+    }
+}

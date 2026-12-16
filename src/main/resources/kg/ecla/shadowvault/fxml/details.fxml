@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.SVGPath?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="details" spacing="16" minHeight="0">
+    <HBox alignment="CENTER_LEFT">
+        <Label text="ITEM DETAILS" styleClass="eyebrow"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="close" onAction="#dismiss" styleClass="ghost" accessibleText="Close details">
+            <graphic><SVGPath styleClass="icon" content="M0 0 L12 12 M0 12 L12 0"/></graphic>
+            <tooltip><Tooltip text="Close details"/></tooltip>
+        </Button>
+    </HBox>
+    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" minHeight="0">
+        <VBox spacing="16" styleClass="details-body">
+            <VBox spacing="8">
+                <Label fx:id="title" wrapText="true" styleClass="subheading" minHeight="-Infinity"/>
+                <Label fx:id="category" styleClass="chip"/>
+            </VBox>
+            <VBox spacing="5">
+                <Label text="Website" styleClass="muted"/>
+                <Label fx:id="website" wrapText="true" minHeight="-Infinity"/>
+            </VBox>
+            <VBox spacing="5">
+                <Label text="Login" styleClass="muted"/>
+                <Label fx:id="login" wrapText="true" minHeight="-Infinity"/>
+            </VBox>
+            <VBox spacing="5">
+                <HBox alignment="CENTER_LEFT">
+                    <Label text="Password" styleClass="muted"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="reveal" onAction="#reveal" styleClass="link-button" text="Show"/>
+                </HBox>
+                <Label fx:id="password" styleClass="secret" wrapText="true" minHeight="-Infinity"/>
+            </VBox>
+            <VBox spacing="5">
+                <Label text="Note" styleClass="muted"/>
+                <Label fx:id="note" wrapText="true" minHeight="-Infinity"/>
+            </VBox>
+        </VBox>
+    </ScrollPane>
+    <HBox spacing="10">
+        <Button fx:id="edit" text="Edit item" onAction="#edit" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="secondary"/>
+        <Button fx:id="delete" text="Delete" onAction="#delete" styleClass="danger"/>
+    </HBox>
+</VBox>
