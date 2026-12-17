@@ -16,7 +16,7 @@ final class EditorController {
     @FXML private TextArea note;
     @FXML private ComboBox<Category> category;
     @FXML private Label heading, message, noteLabel, length, privacy;
-    @FXML private Button save, cancel;
+    @FXML private Button save, cancel, generatorButton;
     private Map<String, Control> fields;
     private final VaultController vault;
     private final List<Category> choices;
@@ -92,6 +92,12 @@ final class EditorController {
     }
 
     @FXML private void cancel() { vault.dismiss(); }
+
+    @FXML private void generator() { vault.generateFor(this); }
+
+    void usePassword(String value) { password.setText(value); }
+
+    void focusGenerator() { generatorButton.requestFocus(); }
 
     void clear() {
         title.setText("");

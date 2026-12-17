@@ -25,6 +25,7 @@ final class VaultController {
     @FXML private BorderPane workspace;
     @FXML private Label counter, avatar, owner, emptyTitle, emptyText, status, pageTitle;
     @FXML private Button add, addNote, emptyAction, view, all, notes, manage;
+    @FXML private Button openGenerator, securityCenter;
     @FXML private SVGPath emptyIcon;
     @FXML private ComboBox<Category> filter;
     @FXML private TextField search;
@@ -38,12 +39,17 @@ final class VaultController {
     private final Navigator navigator;
     private final Session session;
     private final Tasks tasks;
+    private final PasswordClipboard clipboard = PasswordClipboard.system();
     private final PauseTransition debounce = new PauseTransition(Duration.millis(180));
     private Runnable cancelList = () -> {}, cancelRead = () -> {};
     private List<Category> choices = List.of();
     private DetailsController details;
     private EditorController editor;
     private CategoriesController categoryPage;
+    private GeneratorController generatorPage, editorGenerator;
+    private SecurityCenterController auditPage;
+    private Node editorPane;
+    private UUID editingId;
     private boolean updating, narrow, emptyVault, writing, notesOnly;
 
     VaultController(AppContext context, Navigator navigator, Session session) {
@@ -90,15 +96,13 @@ final class VaultController {
         refresh(null);
     }
 
-    boolean narrow() { return narrow; }
-
     private void resize(double width) {
         boolean compact = width < 1140;
         if (narrow == compact && width != 0) return;
         narrow = compact;
         visible(view, narrow);
-        if (overlay.isVisible() && details != null) dismiss();
-        if (!overlay.isVisible() && categoryPage == null) select(selected());
+        if (overlay.isVisible() && details != null && auditPage == null) dismiss();
+        if (!overlay.isVisible() && categoryPage == null && !toolsOpen()) select(selected());
     }
 
     private static void visible(Node node, boolean value) {
@@ -116,6 +120,7 @@ final class VaultController {
         if (writing) return;
         cancelList.run();
         leaveCategories();
+        leaveTools();
         notesOnly = onlyNotes;
         pageTitle.setText(notesOnly ? "Secure Notes" : "All items");
         add.setText(notesOnly ? "New note" : "New login");
@@ -134,6 +139,7 @@ final class VaultController {
 
     @FXML private void manage() {
         if (writing) return;
+        leaveTools();
         if (categoryPage == null) {
             var controller = new CategoriesController(this, context.vault, session, tasks);
             try {
@@ -184,6 +190,121 @@ final class VaultController {
         leaveCategories();
         refresh(null);
         search.requestFocus();
+    }
+
+    private Tasks screenTasks() {
+        return new Tasks(context, () -> context.auth.isCurrent(session));
+    }
+
+    private boolean toolsOpen() { return generatorPage != null || auditPage != null; }
+
+    private void showTool(Node page, Button nav) {
+        leaveCategories();
+        leaveTools();
+        debounce.stop();
+        cancelList.run();
+        clearDetails();
+        for (Button button : List.of(all, notes, manage)) button.getStyleClass().remove("active");
+        nav.getStyleClass().add("active");
+        itemsPage.setVisible(false);
+        pages.getChildren().add(page);
+        page.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                event.consume();
+                leaveTools();
+                refresh(null);
+                search.requestFocus();
+            } else {
+                activateFocusedButton(event);
+            }
+        });
+    }
+
+    private void leaveTools() {
+        if (!toolsOpen()) return;
+        clearDetails();
+        if (generatorPage != null) generatorPage.close();
+        if (auditPage != null) auditPage.close();
+        generatorPage = null;
+        auditPage = null;
+        openGenerator.getStyleClass().remove("active");
+        securityCenter.getStyleClass().remove("active");
+        pages.getChildren().removeLast();
+        itemsPage.setVisible(true);
+    }
+
+    @FXML private void generator() {
+        if (generatorPage != null) return;
+        var controller = new GeneratorController(screenTasks(), clipboard, null, () -> {});
+        try {
+            var panel = Navigator.load("generator", controller);
+            var page = new StackPane(panel);
+            page.getStyleClass().add("content-area");
+            page.setAlignment(Pos.TOP_LEFT);
+            showTool(page, openGenerator);
+            generatorPage = controller;
+            Platform.runLater(() -> {
+                if (generatorPage == controller) controller.focus();
+            });
+        } catch (IOException e) {
+            controller.close();
+            showError("Could not open the generator.");
+        }
+    }
+
+    @FXML private void securityCenter() {
+        if (auditPage != null) {
+            auditPage.refresh();
+            return;
+        }
+        var controller = new SecurityCenterController(screenTasks(), session, context.vault, this::openFinding);
+        try {
+            showTool(Navigator.load("security-center", controller), securityCenter);
+            auditPage = controller;
+            controller.focus();
+            controller.refresh();
+        } catch (IOException e) {
+            controller.close();
+            showError("Could not open Security Center.");
+        }
+    }
+
+    private void openFinding(SecurityReport.Finding finding) {
+        if (auditPage == null || overlay.isVisible()) return;
+        cancelRead.run();
+        cancelRead = tasks.run(() -> {
+            var groups = context.vault.categories(session);
+            var data = context.vault.read(session, finding.id());
+            return new FindingDetails(groups.stream().map(CategorySummary::category).toList(), data);
+        }, found -> {
+            choices = found.categories();
+            displayDetails(finding.id(), found.data(), true);
+        }, e -> auditPage.openFailed());
+    }
+
+    private record FindingDetails(List<Category> categories, EntryData data) {}
+
+    String copyPassword(String password) { return clipboard.copy(password); }
+
+    void generateFor(EditorController source) {
+        if (editor != source || editorGenerator != null || writing) return;
+        var controller = new GeneratorController(screenTasks(), clipboard, source::usePassword, this::returnToEditor);
+        try {
+            Node panel = Navigator.load("generator", controller);
+            editorGenerator = controller;
+            modal(panel);
+            controller.focus();
+        } catch (IOException e) {
+            controller.close();
+            source.failed(e);
+        }
+    }
+
+    private void returnToEditor() {
+        editorGenerator.close();
+        editorGenerator = null;
+        overlay.getChildren().setAll(editorPane);
+        editor.focusGenerator();
     }
 
     private void reset(UUID preferred) {
@@ -292,7 +413,7 @@ final class VaultController {
             dot.getStyleClass().addAll("category-dot", "dot-" + category.id());
             navButton(button, dot, category.name(), count, category.equals(choice));
             button.setOnAction(e -> {
-                if (categoryPage != null) showItems(false, category);
+                if (categoryPage != null || toolsOpen()) showItems(false, category);
                 else filter.setValue(category);
             });
             categories.getChildren().add(button);
@@ -338,21 +459,27 @@ final class VaultController {
         cancelRead.run();
         cancelRead = tasks.run(() -> context.vault.read(session, item.id()), data -> {
             if (!item.equals(selected()) || overlay.isVisible()) return;
-            try {
-                details = new DetailsController(this, data);
-                var panel = Navigator.load("details", details);
-                if (narrow) {
-                    var box = new StackPane(panel);
-                    box.setMaxSize(432, 550);
-                    modal(box);
-                } else {
-                    inspector.getChildren().setAll(panel);
-                }
-            } catch (IOException e) {
-                details = null;
-                showError("Could not open item details.");
-            }
+            displayDetails(item.id(), data, narrow);
         }, e -> showError("Could not read this item. Its encrypted data may be damaged."));
+    }
+
+    private void displayDetails(UUID id, EntryData data, boolean inDialog) {
+        try {
+            details = new DetailsController(this, id, data, inDialog);
+            var panel = Navigator.load("details", details);
+            if (inDialog) {
+                var box = new StackPane(panel);
+                box.setMaxSize(432, 550);
+                modal(box);
+                details.focusClose();
+            } else {
+                inspector.getChildren().setAll(panel);
+            }
+        } catch (IOException e) {
+            clearDetails();
+            if (auditPage != null) auditPage.openFailed();
+            else showError("Could not open item details.");
+        }
     }
 
     private void clearDetails() {
@@ -362,18 +489,20 @@ final class VaultController {
         inspector.getChildren().clear();
     }
 
-    @FXML private void add() { openEditor(null, notesOnly ? EntryType.NOTE : EntryType.LOGIN); }
+    @FXML private void add() { openEditor(null, null, notesOnly ? EntryType.NOTE : EntryType.LOGIN); }
 
-    @FXML private void addNote() { openEditor(null, EntryType.NOTE); }
+    @FXML private void addNote() { openEditor(null, null, EntryType.NOTE); }
 
-    void edit(EntryData data) { openEditor(data, data.type()); }
+    void edit(UUID id, EntryData data) { openEditor(id, data, data.type()); }
 
-    private void openEditor(EntryData data, EntryType type) {
+    private void openEditor(UUID id, EntryData data, EntryType type) {
         if (writing || editor != null) return;
         clearDetails();
         try {
             editor = new EditorController(this, choices, filter.getValue(), data, type);
-            modal(Navigator.load("editor", editor));
+            editingId = id;
+            editorPane = Navigator.load("editor", editor);
+            modal(editorPane);
         } catch (IOException e) {
             editor = null;
             dismiss();
@@ -383,7 +512,7 @@ final class VaultController {
 
     void save(EntryData data, boolean editing) {
         if (writing) return;
-        UUID id = editing ? selected().id() : null;
+        UUID id = editing ? editingId : null;
         writing = true;
         tasks.run(() -> {
             if (!editing) return context.vault.create(session, data);
@@ -392,16 +521,17 @@ final class VaultController {
         }, saved -> {
             writing = false;
             clearModal();
-            reset(saved);
+            if (auditPage != null) {
+                auditPage.focus();
+                auditPage.refresh();
+            } else reset(saved);
         }, e -> {
             writing = false;
             editor.failed(e);
         });
     }
 
-    void confirmDelete() {
-        UUID id = selected().id();
-        boolean note = selected().type() == EntryType.NOTE;
+    void confirmDelete(UUID id, boolean note) {
         clearDetails();
         Label heading = new Label(note ? "Delete this note?" : "Delete this item?");
         heading.getStyleClass().add("subheading");
@@ -430,11 +560,15 @@ final class VaultController {
             }, deleted -> {
                 writing = false;
                 clearModal();
-                refresh(null);
+                if (auditPage != null) {
+                    auditPage.focus();
+                    auditPage.refresh();
+                } else refresh(null);
             }, error -> {
                 writing = false;
                 dismiss();
-                showError("Could not delete the item. Refresh the list and try again.");
+                if (auditPage != null) auditPage.openFailed();
+                else showError("Could not delete the item. Refresh the list and try again.");
             });
         });
         modal(dialog);
@@ -447,12 +581,7 @@ final class VaultController {
         table.setDisable(false);
         workspace.setDisable(true);
         overlay.getChildren().setAll(node);
-        node.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.ENTER && event.getTarget() instanceof Button button) {
-                event.consume();
-                button.fire();
-            }
-        });
+        node.addEventFilter(KeyEvent.KEY_PRESSED, VaultController::activateFocusedButton);
         visible(overlay, true);
         Platform.runLater(() -> {
             Node title = node.lookup("#title");
@@ -460,9 +589,20 @@ final class VaultController {
         });
     }
 
+    private static void activateFocusedButton(KeyEvent event) {
+        if (event.getCode() == KeyCode.ENTER && event.getTarget() instanceof Button button) {
+            event.consume();
+            button.fire();
+        }
+    }
+
     void dismiss() {
         if (writing) return;
         clearModal();
+        if (auditPage != null) {
+            auditPage.focus();
+            return;
+        }
         if (categoryPage != null) {
             categoryPage.focus();
             return;
@@ -472,8 +612,12 @@ final class VaultController {
     }
 
     void clearModal() {
+        if (editorGenerator != null) editorGenerator.close();
+        editorGenerator = null;
         if (editor != null) editor.clear();
         editor = null;
+        editorPane = null;
+        editingId = null;
         clearDetails();
         overlay.getChildren().clear();
         visible(overlay, false);
@@ -491,7 +635,9 @@ final class VaultController {
         updating = true;
         debounce.stop();
         tasks.close();
+        clipboard.close();
         if (overlay != null) clearModal();
+        leaveTools();
         if (categoryPage != null) categoryPage.clear();
         if (table != null) {
             table.getSelectionModel().clearSelection();

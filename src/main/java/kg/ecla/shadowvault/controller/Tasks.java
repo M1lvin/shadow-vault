@@ -22,8 +22,12 @@ final class Tasks implements AutoCloseable {
     }
 
     <T> Runnable run(Callable<T> work, Consumer<T> success, Consumer<Exception> failure) {
+        return run(work, success, failure, false);
+    }
+
+    <T> Runnable run(Callable<T> work, Consumer<T> success, Consumer<Exception> failure, boolean interruptible) {
         if (closed) throw new IllegalStateException("Screen is closed.");
-        Job<T> job = new Job<>();
+        Job<T> job = new Job<>(interruptible);
         jobs.add(job);
         job.future = context.submit(() -> {
             try {
@@ -49,10 +53,13 @@ final class Tasks implements AutoCloseable {
     }
 
     private final class Job<T> {
+        private final boolean interruptible;
         private Future<?> future;
 
+        Job(boolean interruptible) { this.interruptible = interruptible; }
+
         void cancel() {
-            if (jobs.remove(this)) future.cancel(false);
+            if (jobs.remove(this)) future.cancel(interruptible);
         }
 
         void publish(Runnable callback) {

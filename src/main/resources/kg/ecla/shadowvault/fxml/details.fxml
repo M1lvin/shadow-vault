@@ -31,8 +31,10 @@
                         <Label text="Password" styleClass="muted"/>
                         <Region HBox.hgrow="ALWAYS"/>
                         <Button fx:id="reveal" onAction="#reveal" styleClass="link-button" text="Show"/>
+                        <Button fx:id="copySaved" onAction="#copy" styleClass="link-button" text="Copy"/>
                     </HBox>
                     <Label fx:id="password" styleClass="secret" wrapText="true" minHeight="-Infinity"/>
+                    <Label fx:id="copyStatus" styleClass="muted,small" wrapText="true" minHeight="-Infinity"/>
                 </VBox>
             </VBox>
             <VBox spacing="5">

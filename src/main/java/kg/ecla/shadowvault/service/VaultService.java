@@ -17,6 +17,7 @@ import kg.ecla.shadowvault.model.EntryData;
 import kg.ecla.shadowvault.model.Listing;
 import kg.ecla.shadowvault.model.LoginData;
 import kg.ecla.shadowvault.model.NoteData;
+import kg.ecla.shadowvault.model.SecurityReport;
 import kg.ecla.shadowvault.security.Session;
 
 public final class VaultService {
@@ -66,6 +67,18 @@ public final class VaultService {
 
     public EntryData read(Session session, UUID id) throws SQLException {
         return run(session, c -> entries.read(c, session.crypto(), id));
+    }
+
+    public SecurityReport audit(Session session) throws SQLException {
+        return run(session, c -> {
+            var audit = new PasswordAudit();
+            try {
+                entries.visitLoginPasswords(c, session.crypto(), audit::accept);
+                return audit.report();
+            } finally {
+                audit.clear();
+            }
+        });
     }
 
     public UUID create(Session session, EntryData data) throws SQLException {

@@ -257,3 +257,9 @@
 .nav-scroll .scroll-bar .increment-button, .nav-scroll .scroll-bar .decrement-button { -fx-padding: 1; }
 .button.nav.active:hover { -fx-background-color: #403254; }
 .table-row-cell:filled:selected .chip { -fx-background-color: #493963; -fx-text-fill: #E8DBFF; }
+.generated-password {
+    -fx-font-family: "Consolas"; -fx-font-size: 17px; -fx-padding: 12;
+    -fx-background-color: -sv-raised; -fx-background-radius: 8;
+}
+.check-box:focused .box { -fx-border-color: #A78BFA; -fx-border-radius: 3; }
+.button.nav.active { -fx-text-fill: #D2BDFF; }

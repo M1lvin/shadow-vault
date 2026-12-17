@@ -20,6 +20,28 @@ import kg.ecla.shadowvault.security.Crypto;
 import static kg.ecla.shadowvault.security.Crypto.Field.*;
 
 public final class EntryDao {
+    @FunctionalInterface
+    public interface PasswordVisitor {
+        void accept(UUID id, String title, Category category, String password);
+    }
+
+    public void visitLoginPasswords(Connection c, Crypto crypto, PasswordVisitor visitor) throws SQLException {
+        try (var ps = c.prepareStatement("""
+                SELECT e.id, e.title, e.category_id, c.name, e.encrypted_password, e.crypto_version
+                FROM vault_entries e LEFT JOIN categories c ON e.category_id = c.id
+                WHERE e.entry_type = 'LOGIN'
+                ORDER BY e.title COLLATE NOCASE, e.id
+                """); var rs = ps.executeQuery()) {
+            while (rs.next()) {
+                if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+                UUID id = UUID.fromString(rs.getString("id"));
+                String password = crypto.decrypt(id, PASSWORD, rs.getString("encrypted_password"),
+                        Math.toIntExact(rs.getLong("crypto_version")));
+                visitor.accept(id, rs.getString("title"), category(rs), password);
+            }
+        }
+    }
+
     public List<Item> list(Connection c, String query, Category filter, boolean notesOnly)
             throws SQLException {
         List<Item> rows = new ArrayList<>();
@@ -82,7 +104,7 @@ public final class EntryDao {
                     }
                     return new NoteData(title, category(rs), note);
                 }
-                if (login.isBlank() || password.isBlank()) throw new SecurityException("Invalid login.");
+                if (login.isBlank()) throw new SecurityException("Invalid login.");
                 return new LoginData(title, website, category(rs), login, password, note);
             }
         }

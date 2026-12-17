@@ -97,6 +97,58 @@ class VaultTest {
         assertEquals(original, vault.categories(s).size());
     }
 
+    @Test void auditCountsExactReuseAndDistinctFindingsAcrossAllLogins() throws Exception {
+        register();
+        var s = login();
+        assertEquals(0, vault.audit(s).checked());
+        vault.create(s, new NoteData("Only note", Category.NONE, "password"));
+        assertEquals(0, vault.audit(s).checked());
+        var ids = new java.util.ArrayList<UUID>();
+        for (String fixture : List.of("password", "password", "password", "Password", " password",
+                "åDifferentFixture", "åDifferentFixture", "abcabcabcabcabcabc")) {
+            ids.add(vault.create(s, new LoginData("Item " + ids.size(), "", Category.NONE, "test", fixture, "test note")));
+        }
+        var report = vault.audit(s);
+        assertEquals(8, report.checked());
+        assertEquals(6, report.weak());
+        assertEquals(6, report.attention());
+        assertEquals(3, report.reused());
+        assertEquals(1, report.reuseGroups());
+        var first = report.findings().getFirst();
+        assertEquals(ids.getFirst(), first.id());
+        assertEquals(List.of("Shorter than 12 characters.", "Matches a common password example.", "Used in 3 items."),
+                first.reasons());
+        assertEquals(List.of("id", "title", "category", "reasons"), Arrays.stream(first.getClass().getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName).toList());
+        vault.update(s, ids.getFirst(), new LoginData("Item 0", "", Category.NONE, "test", "A distinct test fixture", "test note"));
+        assertEquals(2, vault.audit(s).reused());
+        vault.delete(s, ids.get(1));
+        assertEquals(0, vault.audit(s).reuseGroups());
+        assertEquals(7, vault.audit(s).checked());
+    }
+
+    @Test void auditFlagsEmptyLoginsAndFailsClosedOnCorruptionOrLogout() throws Exception {
+        register();
+        var s = login();
+        for (String title : List.of("Missing A", "Missing B")) {
+            db.transaction(c -> {
+                new EntryDao().insert(c, s.crypto(), UUID.randomUUID(),
+                        new LoginData(title, "", Category.NONE, "fixture", "", ""), java.time.LocalDate.now());
+                return null;
+            });
+        }
+        var report = vault.audit(s);
+        assertEquals(2, report.attention());
+        assertEquals(0, report.weak());
+        assertEquals(0, report.reused());
+        assertEquals(List.of("Missing password in stored login."), report.findings().getFirst().reasons());
+        assertEquals("", vault.read(s, report.findings().getFirst().id()).password());
+        sql("UPDATE vault_entries SET encrypted_password = 'bad' WHERE title = 'Missing B'");
+        assertThrows(SecurityException.class, () -> vault.audit(s));
+        auth.logout();
+        assertThrows(IllegalStateException.class, () -> vault.audit(s));
+    }
+
     @Test void mixedEntriesSurviveCategoryChangesWithoutReEncryption() throws Exception {
         register();
         var s = login();

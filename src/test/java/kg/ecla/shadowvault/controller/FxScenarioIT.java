@@ -12,6 +12,8 @@ import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.image.PixelFormat;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
@@ -415,6 +417,165 @@ class FxScenarioIT {
         press("all");
         waitForItems(1);
         assertEquals(EntryType.LOGIN, fx(() -> table().getItems().getFirst().type()));
+    }
+
+    @Test void passwordToolsPreserveDraftsAndRefreshFindings() throws Exception {
+        open();
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        type("confirmation", "temporary test phrase");
+        press("submit");
+        until("sign in", () -> node("confirmGroup") != null && !node("confirmGroup").isVisible());
+        signIn();
+        for (int i = 1; i <= 2; i++) {
+            press("add");
+            type("title", "Field account " + i);
+            type("website", "https://field.example");
+            type("login", "test owner");
+            type("password", "password123");
+            type("note", "Fictional login note");
+            press("save");
+            waitForItems(i);
+        }
+        press("addNote");
+        type("title", "Field notes");
+        type("note", "Fictional trip schedule");
+        press("save");
+        waitForItems(3);
+        press("openGenerator");
+        type("generatorLength", "7");
+        press("generate");
+        assertTrue(fx(() -> label("generatorStatus").contains("8 to 64")));
+        type("generatorLength", "20");
+        key("generate", KeyCode.ENTER);
+        until("masked generator result", () -> !node("copyGenerated").isDisabled());
+        assertTrue(fx(() -> label("generated").equals("•".repeat(20))));
+        assertFalse(fx(() -> node("useGenerated").isVisible()));
+        snapshot("generator");
+        press("securityCenter");
+        waitForAudit("2", "2");
+        assertEquals("2", fx(() -> label("attention")));
+        assertEquals("1 reuse group", fx(() -> label("groupCount")));
+        snapshot("security-center");
+
+        fx(() -> {
+            stage.setWidth(1024);
+            stage.setHeight(700);
+            return null;
+        });
+        until("minimum window", () -> stage.getWidth() <= 1024.0);
+        openFirstFinding();
+        press("edit");
+        press("generatorButton");
+        press("generate");
+        until("draft generator result", () -> !node("useGenerated").isDisabled());
+        snapshot("generator-dialog");
+        key("generatorLength", KeyCode.ESCAPE);
+        assertTrue(fx(() -> ((PasswordField) node("password")).getText().equals("password123")));
+        press("generatorButton");
+        press("generate");
+        until("usable password", () -> !node("useGenerated").isDisabled());
+        key("useGenerated", KeyCode.ENTER);
+        assertTrue(fx(() -> ((PasswordField) node("password")).getLength() == 20));
+        key("password", KeyCode.ESCAPE);
+        waitForAudit("2", "2");
+        openFirstFinding();
+        press("reveal");
+        assertTrue(fx(() -> label("password").equals("password123")));
+        press("edit");
+        press("generatorButton");
+        press("generate");
+        until("usable password", () -> !node("useGenerated").isDisabled());
+        press("useGenerated");
+        press("save");
+        waitForAudit("2", "0");
+        assertEquals("1", fx(() -> label("attention")));
+        openFirstFinding();
+        assertEquals("Field account 2", fx(() -> label("title")));
+        if (Boolean.getBoolean("test.systemClipboard")) {
+            checkSystemClipboard();
+        } else {
+            press("close");
+            press("logout");
+        }
+        until("sign in again", () -> node("submit") != null);
+        signIn();
+        waitForItems(3);
+        press("securityCenter");
+        waitForAudit("2", "0");
+        assertEquals("1", fx(() -> label("attention")));
+        press("all");
+        waitForItems(3);
+        fx(() -> {
+            table().getSelectionModel().select(table().getItems().stream()
+                    .filter(item -> item.title().equals("Field account 1")).findFirst().orElseThrow());
+            return null;
+        });
+        press("view");
+        until("updated login details", () -> node("copySaved") != null);
+        assertEquals("test owner", fx(() -> label("login")));
+        assertEquals("https://field.example", fx(() -> label("website")));
+        assertEquals("Fictional login note", fx(() -> label("note")));
+    }
+
+    private void waitForAudit(String checked, String reused) throws Exception {
+        until("security report", () -> node("checked") != null
+                && checked.equals(label("checked")) && reused.equals(label("reused")));
+    }
+
+    private void openFirstFinding() throws Exception {
+        fx(() -> {
+            ((TableView<?>) node("findings")).getSelectionModel().selectFirst();
+            return null;
+        });
+        key("findings", KeyCode.ENTER);
+        until("finding details", () -> node("copySaved") != null);
+    }
+
+    private void checkSystemClipboard() throws Exception {
+        ClipboardContent previous = fx(() -> {
+            var board = Clipboard.getSystemClipboard();
+            var snapshot = new ClipboardContent();
+            for (var format : board.getContentTypes()) {
+                Object value = board.getContent(format);
+                assertNotNull(value, "Current clipboard format cannot be preserved. Retry with an empty clipboard.");
+                snapshot.put(format, value);
+            }
+            return snapshot;
+        });
+        String replacement = "External clipboard test text";
+        try {
+            press("copySaved");
+            assertTrue(fx(() -> label("copyStatus").startsWith("Copied.") &&
+                    "password123".equals(Clipboard.getSystemClipboard().getString())));
+            fx(() -> { setClipboard(replacement); return null; });
+            TimeUnit.SECONDS.sleep(21);
+            assertTrue(fx(() -> replacement.equals(Clipboard.getSystemClipboard().getString())));
+            press("copySaved");
+            press("close");
+            press("logout");
+            assertTrue(fx(() -> !Clipboard.getSystemClipboard().hasString()));
+        } finally {
+            fx(() -> {
+                var board = Clipboard.getSystemClipboard();
+                if (!board.hasString() || replacement.equals(board.getString())
+                        || "password123".equals(board.getString())) {
+                    if (previous.isEmpty()) board.clear();
+                    else assertTrue(board.setContent(previous));
+                }
+                return null;
+            });
+        }
+    }
+
+    private static void setClipboard(String text) {
+        var board = Clipboard.getSystemClipboard();
+        if (text == null) board.clear();
+        else {
+            var content = new ClipboardContent();
+            content.putString(text);
+            assertTrue(board.setContent(content));
+        }
     }
 
     @Test void callbackFromPreviousSessionIsDiscarded() throws Exception {

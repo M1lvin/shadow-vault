@@ -23,7 +23,11 @@
             <TextField fx:id="login" accessibleText="Login" promptText="Username or email"/>
         </VBox>
         <VBox spacing="6">
-            <Label text="Password" styleClass="field-label"/>
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <Label text="Password" styleClass="field-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="generatorButton" text="Generator" styleClass="link-button" onAction="#generator"/>
+            </HBox>
             <PasswordField fx:id="password" accessibleText="Password" promptText="Enter a password"/>
         </VBox>
     </VBox>
