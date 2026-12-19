@@ -25,7 +25,7 @@ final class VaultController {
     @FXML private BorderPane workspace;
     @FXML private Label counter, avatar, owner, emptyTitle, emptyText, status, pageTitle;
     @FXML private Button add, addNote, emptyAction, view, all, notes, manage;
-    @FXML private Button openGenerator, securityCenter;
+    @FXML private Button openGenerator, securityCenter, openBackup;
     @FXML private SVGPath emptyIcon;
     @FXML private ComboBox<Category> filter;
     @FXML private TextField search;
@@ -48,6 +48,7 @@ final class VaultController {
     private CategoriesController categoryPage;
     private GeneratorController generatorPage, editorGenerator;
     private SecurityCenterController auditPage;
+    private BackupController backupDialog;
     private Node editorPane;
     private UUID editingId;
     private boolean updating, narrow, emptyVault, writing, notesOnly;
@@ -267,6 +268,28 @@ final class VaultController {
             controller.close();
             showError("Could not open Security Center.");
         }
+    }
+
+    @FXML private void backup() {
+        if (overlay.isVisible()) return;
+        // This task scope must deliver the result after a successful restore invalidates the session.
+        var controller = new BackupController(new Tasks(context, () -> true), context.backup, session,
+                navigator.backupPicker(), this::closeBackupDialog, navigator::restored, navigator::recoveryRequired);
+        try {
+            Node panel = Navigator.load("backup", controller);
+            backupDialog = controller;
+            modal(panel);
+            controller.focus();
+        } catch (IOException e) {
+            controller.close();
+            showError("Could not open Backup & Restore.");
+        }
+    }
+
+    private void closeBackupDialog() {
+        clearModal();
+        if (!toolsOpen() && categoryPage == null) refresh(null);
+        openBackup.requestFocus();
     }
 
     private void openFinding(SecurityReport.Finding finding) {
@@ -612,6 +635,8 @@ final class VaultController {
     }
 
     void clearModal() {
+        if (backupDialog != null) backupDialog.close();
+        backupDialog = null;
         if (editorGenerator != null) editorGenerator.close();
         editorGenerator = null;
         if (editor != null) editor.clear();

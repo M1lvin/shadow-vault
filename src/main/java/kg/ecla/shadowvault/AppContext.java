@@ -8,11 +8,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import kg.ecla.shadowvault.db.Database;
+import kg.ecla.shadowvault.db.BackupDao;
 import kg.ecla.shadowvault.db.CategoryDao;
 import kg.ecla.shadowvault.db.EntryDao;
 import kg.ecla.shadowvault.db.UserDao;
 import kg.ecla.shadowvault.security.PasswordHasher;
 import kg.ecla.shadowvault.service.AuthService;
+import kg.ecla.shadowvault.service.BackupService;
 import kg.ecla.shadowvault.service.VaultService;
 
 public final class AppContext implements AutoCloseable {
@@ -22,12 +24,14 @@ public final class AppContext implements AutoCloseable {
     public final Clock clock;
     public final AuthService auth;
     public final VaultService vault;
+    public final BackupService backup;
 
     public AppContext(Path path, Clock clock) {
         this.clock = clock;
         db = new Database(path);
         auth = new AuthService(db, new UserDao(), new PasswordHasher(), clock);
         vault = new VaultService(db, new EntryDao(), new CategoryDao(), auth, clock);
+        backup = new BackupService(new BackupDao(db), auth);
     }
 
     public AuthService.Status initialize() throws IOException, java.sql.SQLException {

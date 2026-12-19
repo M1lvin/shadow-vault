@@ -14,19 +14,28 @@ import javafx.util.Duration;
 import kg.ecla.shadowvault.App;
 import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.db.Database;
+import kg.ecla.shadowvault.db.BackupDao;
 import kg.ecla.shadowvault.security.Session;
 import kg.ecla.shadowvault.service.AuthService;
 
 public final class Navigator implements AutoCloseable {
     private final AppContext context;
     private final Stage stage;
+    private final BackupController.FilePicker backupPicker;
     private final Scene scene = new Scene(message("Opening your vault…"));
     private Runnable dispose = () -> {};
 
     public Navigator(AppContext context, Stage stage) {
+        this(context, stage, BackupController::chooseFile);
+    }
+
+    Navigator(AppContext context, Stage stage, BackupController.FilePicker backupPicker) {
         this.context = context;
         this.stage = stage;
+        this.backupPicker = backupPicker;
     }
+
+    BackupController.FilePicker backupPicker() { return backupPicker; }
 
     public void start() {
         var bounds = Screen.getPrimary().getVisualBounds();
@@ -61,6 +70,21 @@ public final class Navigator implements AutoCloseable {
 
     void logout() {
         auth(new AuthService.Status(true, 0), "");
+    }
+
+    void restored(AuthService.Status status) {
+        auth(status, "");
+    }
+
+    void recoveryRequired(BackupDao.RecoveryRequired error) {
+        dispose.run();
+        dispose = () -> {};
+        var notice = new Label("Restore stopped. Close the app and keep the rollback file for recovery:\n"
+                + error.rollbackFile());
+        notice.setWrapText(true);
+        var panel = new StackPane(notice);
+        panel.setStyle("-fx-padding: 32;");
+        scene.setRoot(panel);
     }
 
     private void show(String name, Object controller) {

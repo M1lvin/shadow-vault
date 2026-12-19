@@ -51,6 +51,7 @@
 - Generator использует одну форму в отдельном разделе и поверх редактора логина. Раздел показывает настройки, маскированный результат и действия Generate, Show и Copy. В режиме редактора доступны Use password и Cancel. После закрытия фокус возвращается на кнопку Generator.
 - Security Center использует четыре плитки со счётчиками и таблицу с заголовком, категорией и переносимым текстом причин. Open item и Enter в таблице открывают прежнюю панель деталей в диалоге. Отчёт пересчитывается после сохранения или удаления оттуда.
 - Команда Copy подтверждается коротким сообщением рядом с результатом генератора или сохранённым паролем.
+- Backup & Restore открывает диалог из боковой панели. После выбора копии показываются имя файла и последствия замены. Фокус получает Cancel restore, Replace vault оформлена как действие с последствиями для данных.
 
 ## Визуальная проверка
 
@@ -60,5 +61,6 @@
 - [All items с двумя типами записей](docs/screenshots/mixed-vault.png), [Secure Notes](docs/screenshots/secure-notes.png), [редактор заметки](docs/screenshots/note-editor.png).
 - [Categories](docs/screenshots/categories.png), [подтверждение удаления категории](docs/screenshots/category-delete.png).
 - [Generator](docs/screenshots/generator.png), [Security Center](docs/screenshots/security-center.png), [генератор в редакторе при 1024×700](docs/screenshots/generator-dialog.png).
+- [Подтверждение восстановления](docs/screenshots/backup-restore.png).
 
 Подробности и границы проверки приведены в [TESTING.md](TESTING.md).

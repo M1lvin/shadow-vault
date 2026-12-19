@@ -29,10 +29,7 @@ public final class PasswordHasher {
     }
 
     public boolean verify(char[] password, String stored) {
-        if (stored == null || stored.length() != 69 || stored.charAt(24) != ':') {
-            throw new SecurityException("Invalid verifier.");
-        }
-        byte[] expected = decode(stored.substring(25), 32);
+        byte[] expected = verifierHash(stored);
         try {
             byte[] actual = derive(password, stored.substring(0, 24));
             try {
@@ -50,7 +47,19 @@ public final class PasswordHasher {
     }
 
     public void validateKeySalt(String salt) {
-        decode(salt, 16);
+        Arrays.fill(decode(salt, 16), (byte) 0);
+    }
+
+    public void validateVerifier(String stored) {
+        Arrays.fill(verifierHash(stored), (byte) 0);
+        validateKeySalt(stored.substring(0, 24));
+    }
+
+    private byte[] verifierHash(String stored) {
+        if (stored == null || stored.length() != 69 || stored.charAt(24) != ':') {
+            throw new SecurityException("Invalid verifier.");
+        }
+        return decode(stored.substring(25), 32);
     }
 
     private byte[] derive(char[] password, String salt) {

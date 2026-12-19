@@ -51,10 +51,14 @@ class FxScenarioIT {
     }
 
     private void open() throws Exception {
+        open(BackupController::chooseFile);
+    }
+
+    private void open(BackupController.FilePicker picker) throws Exception {
         context = new AppContext(temp.resolve("vault/vault.db"), Clock.systemDefaultZone());
         fx(() -> {
             stage = new Stage();
-            navigator = new Navigator(context, stage);
+            navigator = new Navigator(context, stage, picker);
             navigator.start();
             return null;
         });
@@ -417,6 +421,54 @@ class FxScenarioIT {
         press("all");
         waitForItems(1);
         assertEquals(EntryType.LOGIN, fx(() -> table().getItems().getFirst().type()));
+    }
+
+    @Test void backupRestoreConfirmsAndReturnsToSignIn() throws Exception {
+        Path snapshot = temp.resolve("test-backup.db");
+        Path invalid = Files.writeString(temp.resolve("invalid.db"), "Invalid fixture");
+        var source = new java.util.concurrent.atomic.AtomicReference<>(snapshot);
+        open((window, saving) -> saving ? snapshot : source.get());
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        type("confirmation", "temporary test phrase");
+        press("submit");
+        until("sign in", () -> node("confirmGroup") != null && !node("confirmGroup").isVisible());
+        signIn();
+        press("addNote");
+        type("title", "Field notes");
+        type("note", "Fictional test memo");
+        press("save");
+        waitForItems(1);
+        until("open note", () -> node("delete") != null);
+        press("openBackup");
+        press("createBackup");
+        until("backup saved", () -> label("backupStatus").equals("Backup saved."));
+        assertTrue(Files.isRegularFile(snapshot));
+        press("closeBackup");
+        until("open note again", () -> node("delete") != null);
+        press("delete");
+        press("confirmDelete");
+        waitForItems(0);
+        press("openBackup");
+        source.set(invalid);
+        press("chooseRestore");
+        press("confirmRestore");
+        until("restore rejected", () -> label("backupStatus").startsWith("Restore failed."));
+        source.set(snapshot);
+        press("chooseRestore");
+        key("cancelRestore", KeyCode.ESCAPE);
+        assertFalse(fx(() -> node("restoreConfirmation").isVisible()));
+        press("closeBackup");
+        waitForItems(0);
+        press("openBackup");
+        press("chooseRestore");
+        snapshot("backup-restore");
+        press("confirmRestore");
+        until("sign in after restore", () -> node("submit") != null && node("table") == null);
+        signIn();
+        waitForItems(1);
+        waitForNote("Field notes");
+        assertEquals("Fictional test memo", fx(() -> label("note")));
     }
 
     @Test void passwordToolsPreserveDraftsAndRefreshFindings() throws Exception {

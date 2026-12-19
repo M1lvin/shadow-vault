@@ -60,6 +60,24 @@ public final class Crypto implements AutoCloseable {
     }
 
     public String decrypt(UUID id, Field field, String encoded, int version) {
+        byte[] all = envelope(encoded, version);
+        try {
+            byte[] plain = cipher(Cipher.DECRYPT_MODE, id, field, all).doFinal(all, IV_BYTES, all.length - IV_BYTES);
+            try {
+                return new String(plain, UTF_8);
+            } finally {
+                Arrays.fill(plain, (byte) 0);
+            }
+        } catch (GeneralSecurityException e) {
+            throw new SecurityException("Field authentication failed.", e);
+        }
+    }
+
+    public static void validateEnvelope(String encoded, int version) {
+        envelope(encoded, version);
+    }
+
+    private static byte[] envelope(String encoded, int version) {
         if (version != VERSION || encoded == null || encoded.length() > 65536) {
             throw new SecurityException("Unsupported field format.");
         }
@@ -69,15 +87,9 @@ public final class Crypto implements AutoCloseable {
                     !Base64.getEncoder().encodeToString(all).equals(encoded)) {
                 throw new SecurityException("Invalid encrypted field.");
             }
-            byte[] plain = cipher(Cipher.DECRYPT_MODE, id, field, all)
-                    .doFinal(all, IV_BYTES, all.length - IV_BYTES);
-            try {
-                return new String(plain, UTF_8);
-            } finally {
-                Arrays.fill(plain, (byte) 0);
-            }
-        } catch (GeneralSecurityException | IllegalArgumentException e) {
-            throw new SecurityException("Field authentication failed.");
+            return all;
+        } catch (IllegalArgumentException e) {
+            throw new SecurityException("Invalid encrypted field.");
         }
     }
 

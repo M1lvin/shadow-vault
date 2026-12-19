@@ -24,6 +24,7 @@ public final class Database implements AutoCloseable {
 
     private final Path file;
     private FileChannel lockChannel;
+    private boolean unavailable;
 
     public Database(Path file) {
         this.file = file.toAbsolutePath().normalize();
@@ -31,6 +32,7 @@ public final class Database implements AutoCloseable {
 
     public synchronized void open() throws IOException, SQLException {
         if (lockChannel != null) throw new AlreadyOpen();
+        if (unavailable) throw new IOException("Vault recovery is required.");
         Files.createDirectories(file.getParent());
         var channel = FileChannel.open(file.resolveSibling(file.getFileName() + ".lock"), CREATE, WRITE);
         try {
@@ -53,7 +55,7 @@ public final class Database implements AutoCloseable {
 
     // DAOs borrow the connection only for the duration of this callback.
     public synchronized <T> T transaction(Work<T> work) throws SQLException {
-        if (lockChannel == null) throw new IllegalStateException("Database is closed.");
+        requireAvailable();
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + file.toUri())) {
             execute(c, "PRAGMA busy_timeout = 5000");
             execute(c, "PRAGMA foreign_keys = ON");
@@ -74,6 +76,14 @@ public final class Database implements AutoCloseable {
             }
         }
     }
+
+    void requireAvailable() {
+        if (lockChannel == null || unavailable) throw new IllegalStateException("Database is unavailable.");
+    }
+
+    Path vaultFile() { return file; }
+
+    void disableAfterFailedRollback() { unavailable = true; }
 
     static void execute(Connection c, String staticSql) throws SQLException {
         try (var ps = c.prepareStatement(staticSql)) {
