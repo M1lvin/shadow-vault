@@ -6,6 +6,24 @@
 
 [Создание аккаунта](docs/screenshots/register.png) · [Логин](docs/screenshots/vault.png) · [Категории](docs/screenshots/categories.png) · [Заметки](docs/screenshots/secure-notes.png) · [Проверки](TESTING.md) · [Безопасность](SECURITY.md)
 
+## Установка на Windows x64
+
+1. Запустите `SHADOW VAULT-1.0.0.exe`. Установка выполняется для текущего пользователя. Java входит в комплект.
+2. Откройте **SHADOW VAULT** через меню «Пуск» или ярлык на рабочем столе.
+3. Для удаления закройте приложение и выберите **SHADOW VAULT** в параметрах установленных приложений Windows. Переустановка сохраняет базу в `%USERPROFILE%\.shadowvault\vault.db`. Для переноса на другой компьютер создайте отдельную копию через **Backup & Restore**.
+
+### Сборка EXE
+
+На Windows x64 понадобятся PowerShell 7, полный OpenJDK 25 x64, подходящий для распространения, и WiX. Проверенная конфигурация использует Eclipse Temurin 25.0.5.1+2 и WiX 3.14.1. Распакуйте оба архива и укажите пути. [Eclipse Temurin 25](https://adoptium.net/temurin/releases/?version=25) · [WiX 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm)
+
+```powershell
+.\mvnw.cmd clean verify
+.\scripts\package-windows.ps1 -JdkHome 'C:\Tools\jdk-25.0.5.1+2' -WixHome 'C:\Tools\wix314'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\dist\windows-x64\SHADOW VAULT-1.0.0.exe'
+```
+
+Скрипт собирает образ через `jpackage`, добавляет JavaFX и SQLite JDBC и сохраняет EXE и его контрольную сумму в `dist/windows-x64`. Версия установщика задаётся параметром `-Version`. Для повторной сборки той же версии используйте другой `-OutputDirectory`. Подпись Authenticode для этой сборки не настроена. [Документация jpackage](https://docs.oracle.com/en/java/javase/25/docs/specs/man/jpackage.html)
+
 ## Запуск из исходников
 
 Нужны JDK 25 в PATH или JAVA_HOME и графический рабочий стол. При первой сборке нужен интернет для загрузки Maven и зависимостей. Приложение работает локально, без сервера и сетевых запросов. JavaFX SDK и отдельный SQLite устанавливать не нужно.
@@ -18,7 +36,7 @@ java -version
 .\mvnw.cmd javafx:run
 ```
 
-Для Unix предусмотрены `./mvnw clean verify` и `./mvnw javafx:run`. Проверенная платформа указана в [TESTING.md](TESTING.md). [Maven Wrapper](https://maven.apache.org/tools/wrapper/) 3.3.4 загружает Maven 3.9.11 и проверяет SHA-256 архива. Полная сборка открывает тестовые окна JavaFX, которые закрываются сами. Полученный JAR требует зависимостей. Установщик запланирован на этап выпуска.
+Для Unix предусмотрены `./mvnw clean verify` и `./mvnw javafx:run`. Проверенная платформа указана в [TESTING.md](TESTING.md). [Maven Wrapper](https://maven.apache.org/tools/wrapper/) 3.3.4 загружает Maven 3.9.11 и проверяет SHA-256 архива. Полная сборка открывает тестовые окна JavaFX, которые закрываются сами. Полученный JAR требует зависимостей.
 
 ## Первая запись
 
@@ -34,7 +52,7 @@ java -version
 - В **Secure Notes → New note** введите заголовок до 120 символов, выберите категорию и напишите текст до 8192 символов. Нажмите **Save note**. Для изменения выберите **Edit note**. Enter в тексте создаёт строку, Ctrl+Enter сохраняет, Escape отменяет редактирование.
 - Поиск в **Secure Notes** проверяет только заголовки. Текст зашифрован. В **All items** заметки отмечены зелёным значком документа, логины — первой буквой названия.
 
-Используйте вымышленные данные. Восстановления мастер-пароля нет. В базе открыты заголовки, адреса сайтов, имена и описания категорий и технические метаданные. Поиск SQLite без учёта регистра гарантирован для ASCII, для кириллицы используйте исходный регистр. Выпуск EXE описан в [дорожной карте](ROADMAP.md).
+Используйте вымышленные данные. Восстановления мастер-пароля нет. В базе открыты заголовки, адреса сайтов, имена и описания категорий и технические метаданные. Поиск SQLite без учёта регистра гарантирован для ASCII, для кириллицы используйте исходный регистр.
 
 ## Генератор и проверка паролей
 
