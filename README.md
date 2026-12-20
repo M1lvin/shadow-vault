@@ -8,9 +8,14 @@
 
 ## Установка на Windows x64
 
-1. Запустите `SHADOW VAULT-1.0.0.exe`. Установка выполняется для текущего пользователя. Java входит в комплект.
-2. Откройте **SHADOW VAULT** через меню «Пуск» или ярлык на рабочем столе.
-3. Для удаления закройте приложение и выберите **SHADOW VAULT** в параметрах установленных приложений Windows. Переустановка сохраняет базу в `%USERPROFILE%\.shadowvault\vault.db`. Для переноса на другой компьютер создайте отдельную копию через **Backup & Restore**.
+1. Скачайте установщик и файл контрольной суммы со страницы [GitHub Release v1.0.0](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0). Сравните SHA-256 скачанного EXE с опубликованным значением. [Скачать EXE](https://github.com/M1lvin/shadow-vault/releases/download/v1.0.0/SHADOW-VAULT-1.0.0.exe) · [Скачать SHA-256](https://github.com/M1lvin/shadow-vault/releases/download/v1.0.0/SHADOW-VAULT-1.0.0.exe.sha256)
+2. Запустите `SHADOW-VAULT-1.0.0.exe`. Установка выполняется для текущего пользователя. Java входит в комплект. Установщик не подписан Authenticode.
+3. Откройте **SHADOW VAULT** через меню «Пуск» или ярлык на рабочем столе.
+4. Для удаления закройте приложение и выберите **SHADOW VAULT** в параметрах установленных приложений Windows. Переустановка сохраняет базу в `%USERPROFILE%\.shadowvault\vault.db`. Для переноса на другой компьютер создайте отдельную копию через **Backup & Restore**.
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\SHADOW-VAULT-1.0.0.exe'
+```
 
 ### Сборка EXE
 
