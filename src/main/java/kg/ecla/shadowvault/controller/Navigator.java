@@ -66,6 +66,7 @@ public final class Navigator implements AutoCloseable {
         var vault = new VaultController(context, this, session);
         dispose = vault::close;
         show("vault", vault);
+        if (context.auth.isCurrent(session) && context.needsTour()) vault.quickTour();
     }
 
     void logout() {
@@ -73,6 +74,7 @@ public final class Navigator implements AutoCloseable {
     }
 
     void restored(AuthService.Status status) {
+        context.sidebarPins.clear();
         auth(status, "");
     }
 

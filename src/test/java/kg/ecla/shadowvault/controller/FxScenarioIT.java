@@ -14,6 +14,7 @@ import javafx.scene.control.*;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
@@ -55,7 +56,13 @@ class FxScenarioIT {
     }
 
     private void open(BackupController.FilePicker picker) throws Exception {
-        context = new AppContext(temp.resolve("vault/vault.db"), Clock.systemDefaultZone());
+        open(picker, false);
+    }
+
+    private void open(BackupController.FilePicker picker, boolean testTour) throws Exception {
+        Path vaultDirectory = Files.createDirectories(temp.resolve("vault"));
+        if (!testTour) Files.writeString(vaultDirectory.resolve(".tour-v1-complete"), "");
+        context = new AppContext(vaultDirectory.resolve("vault.db"), Clock.systemDefaultZone());
         fx(() -> {
             stage = new Stage();
             navigator = new Navigator(context, stage, picker);
@@ -422,6 +429,105 @@ class FxScenarioIT {
         press("all");
         waitForItems(1);
         assertEquals(EntryType.LOGIN, fx(() -> table().getItems().getFirst().type()));
+    }
+
+    @Test void categoryContextMenuPinsRenamesAndDeletes() throws Exception {
+        open();
+        // Recreate only the original starter rows in this temporary database.
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + temp.resolve("vault/vault.db").toUri());
+             var insert = connection.prepareStatement("INSERT INTO categories(id, name) VALUES (4, 'Finance'), (5, 'Social')")) {
+            assertEquals(2, insert.executeUpdate());
+        }
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        type("confirmation", "temporary test phrase");
+        press("submit");
+        until("sign in", () -> node("confirmGroup") != null && !node("confirmGroup").isVisible());
+        signIn();
+        assertEquals(java.util.List.of("Personal", "Work", "Education"), fx(this::sidebarCategoryNames));
+        fx(() -> {
+            Button education = sidebarCategory("Education");
+            var bounds = education.localToScreen(education.getBoundsInLocal());
+            education.fireEvent(new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+                    5, 5, bounds.getMinX() + 5, bounds.getMinY() + 5, false, null));
+            return null;
+        });
+        until("category context menu", () -> sidebarCategory("Education").getContextMenu().isShowing());
+        useCategoryOption("Education", "Pin to top");
+        assertEquals(java.util.List.of("Education", "Personal", "Work"), fx(this::sidebarCategoryNames));
+        assertTrue(fx(() -> sidebarCategory("Education").getAccessibleText().endsWith(", pinned")));
+        close();
+        open();
+        signIn();
+        assertEquals("Education", fx(this::sidebarCategoryNames).getFirst());
+        useCategoryOption("Education", "Rename…");
+        until("rename category", () -> node("name") instanceof TextField);
+        type("name", "Study");
+        press("save");
+        waitForGroup("Study");
+        assertEquals("Study", fx(this::sidebarCategoryNames).getFirst());
+        useCategoryOption("Study", "Unpin");
+        assertEquals(java.util.List.of("Personal", "Work", "Study"), fx(this::sidebarCategoryNames));
+        useCategoryOption("Study", "Delete…");
+        until("confirm category deletion", () -> node("confirmCategoryDelete") != null);
+        press("confirmCategoryDelete");
+        until("deleted category", () -> sidebarCategoryNames().equals(java.util.List.of("Personal", "Work")));
+        assertTrue(fx(() -> ((TableView<?>) node("categoryTable")).getItems().stream()
+                .anyMatch(row -> row.toString().equals("Finance"))));
+    }
+
+    private java.util.List<String> sidebarCategoryNames() {
+        return ((javafx.scene.layout.VBox) node("categories")).getChildren().stream()
+                .map(child -> ((Category) child.getUserData()).name()).toList();
+    }
+
+    private Button sidebarCategory(String name) {
+        return ((javafx.scene.layout.VBox) node("categories")).getChildren().stream()
+                .filter(child -> ((Category) child.getUserData()).name().equals(name))
+                .map(Button.class::cast).findFirst().orElseThrow();
+    }
+
+    private void useCategoryOption(String category, String option) throws Exception {
+        fx(() -> {
+            var menu = sidebarCategory(category).getContextMenu();
+            var action = menu.getItems().stream().filter(item -> option.equals(item.getText())).findFirst().orElseThrow();
+            menu.hide();
+            action.fire();
+            return null;
+        });
+    }
+
+    @Test void firstSignInTourCanBeReopenedAfterCompletion() throws Exception {
+        open(BackupController::chooseFile, true);
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        type("confirmation", "temporary test phrase");
+        press("submit");
+        until("sign in", () -> node("confirmGroup") != null && !node("confirmGroup").isVisible());
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        press("submit");
+        until("welcome tour", () -> node("tourStep") != null);
+        assertEquals("Step 1 of 4", fx(() -> label("tourStep")));
+        key("tourNext", KeyCode.ENTER);
+        assertEquals("Organize your vault", fx(() -> label("tourTitle")));
+        snapshot("quick-tour");
+        press("tourBack");
+        assertEquals("Step 1 of 4", fx(() -> label("tourStep")));
+        press("tourNext");
+        press("tourNext");
+        press("tourNext");
+        assertEquals("Step 4 of 4", fx(() -> label("tourStep")));
+        press("tourNext");
+        until("vault shown", () -> node("tourStep") == null && !node("add").isDisabled());
+        close();
+        open(BackupController::chooseFile, true);
+        signIn();
+        assertNull(fx(() -> node("tourStep")));
+        press("quickTour");
+        until("tour reopened", () -> node("tourStep") != null);
+        key("tourNext", KeyCode.ESCAPE);
+        until("tour skipped", () -> node("tourStep") == null && !node("add").isDisabled());
     }
 
     @Test void backupRestoreConfirmsAndReturnsToSignIn() throws Exception {

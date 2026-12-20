@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="dialog-card" spacing="18" maxWidth="510" maxHeight="-Infinity">
+    <Label fx:id="tourStep" styleClass="eyebrow"/>
+    <VBox fx:id="tourContent" spacing="12" minHeight="160">
+        <Label fx:id="tourTitle" styleClass="heading" wrapText="true"/>
+        <Label fx:id="tourBody" styleClass="muted" wrapText="true"/>
+        <Label fx:id="tourAction" styleClass="count-tile" maxWidth="Infinity" wrapText="true"/>
+    </VBox>
+    <HBox alignment="CENTER_RIGHT" spacing="8">
+        <Button fx:id="tourSkip" text="Skip tour" onAction="#finish" cancelButton="true"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="tourBack" text="Back" onAction="#back"/>
+        <Button fx:id="tourNext" text="Next" onAction="#next" styleClass="primary" defaultButton="true"/>
+    </HBox>
+</VBox>

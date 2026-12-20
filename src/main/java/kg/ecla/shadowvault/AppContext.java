@@ -1,6 +1,8 @@
 package kg.ecla.shadowvault;
 
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.concurrent.ExecutorService;
@@ -21,14 +23,19 @@ public final class AppContext implements AutoCloseable {
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().name("vault-worker").factory());
     private final Database db;
+    private final Path tourMarker;
+    private volatile boolean tourComplete;
     public final Clock clock;
     public final AuthService auth;
     public final VaultService vault;
     public final BackupService backup;
+    public final SidebarPins sidebarPins;
 
     public AppContext(Path path, Clock clock) {
         this.clock = clock;
         db = new Database(path);
+        tourMarker = path.resolveSibling(".tour-v1-complete");
+        sidebarPins = new SidebarPins(path.toAbsolutePath().resolveSibling(".shadow-vault-sidebar-pins"), worker);
         auth = new AuthService(db, new UserDao(), new PasswordHasher(), clock);
         vault = new VaultService(db, new EntryDao(), new CategoryDao(), auth, clock);
         backup = new BackupService(new BackupDao(db), auth);
@@ -36,7 +43,25 @@ public final class AppContext implements AutoCloseable {
 
     public AuthService.Status initialize() throws IOException, java.sql.SQLException {
         db.open();
+        tourComplete = Files.isRegularFile(tourMarker);
+        sidebarPins.load();
         return auth.status();
+    }
+
+    public boolean needsTour() { return !tourComplete; }
+
+    public void completeTour() {
+        if (tourComplete) return;
+        tourComplete = true;
+        worker.execute(() -> {
+            try {
+                Files.createFile(tourMarker);
+            } catch (FileAlreadyExistsException ignored) {
+                // A previous completion already saved the preference.
+            } catch (IOException e) {
+                System.err.println("Could not save the quick tour preference.");
+            }
+        });
     }
 
     public Future<?> submit(Runnable job) {

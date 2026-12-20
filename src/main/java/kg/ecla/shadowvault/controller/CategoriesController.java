@@ -82,6 +82,11 @@ final class CategoriesController {
 
     private CategorySummary selected() { return categoryTable.getSelectionModel().getSelectedItem(); }
 
+    boolean hasSelected(Category category) {
+        var row = selected();
+        return row != null && row.category().id().equals(category.id());
+    }
+
     private void display(CategorySummary row) {
         categoryDetails.setVisible(row != null);
         categoryDetails.setManaged(row != null);
@@ -100,7 +105,7 @@ final class CategoriesController {
     @FXML private void back() { vault.back(); }
     @FXML private void view() { vault.showItems(false, selected().category()); }
     @FXML void create() { openEditor(null); }
-    @FXML private void edit() { openEditor(selected()); }
+    @FXML void edit() { openEditor(selected()); }
 
     private void openEditor(CategorySummary row) {
         var form = new CategoryForm(row);
@@ -154,7 +159,7 @@ final class CategoriesController {
         }
     }
 
-    @FXML private void delete() {
+    @FXML void delete() {
         var row = selected();
         var heading = new Label("Delete category?");
         heading.getStyleClass().add("subheading");
@@ -186,6 +191,7 @@ final class CategoriesController {
                 service.deleteCategory(session, row.category());
                 return Category.ALL;
             }, choice -> {
+                vault.removeCategoryPin(row.category());
                 vault.clearModal();
                 vault.refreshCategories(choice);
             }, error -> {

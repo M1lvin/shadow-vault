@@ -50,6 +50,7 @@
                         <Label fx:id="pageTitle" text="All items" styleClass="heading"/>
                         <Label fx:id="counter" styleClass="chip"/>
                         <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="quickTour" text="Quick tour" onAction="#quickTour" styleClass="link-button"/>
                         <Button fx:id="addNote" text="New note" onAction="#addNote">
                             <graphic><SVGPath styleClass="icon" content="M1 1 H11 L16 6 V19 H1 Z M10 1 V7 H16 M5 11 H12 M5 15 H10"/></graphic>
                         </Button>

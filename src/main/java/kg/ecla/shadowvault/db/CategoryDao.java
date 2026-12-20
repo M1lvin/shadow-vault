@@ -11,15 +11,19 @@ public final class CategoryDao {
     public List<CategorySummary> summaries(Connection c) throws SQLException {
         var result = new ArrayList<CategorySummary>();
         try (var ps = c.prepareStatement("""
-                SELECT c.id, c.name, coalesce(c.description, '') AS description,
+                SELECT c.id, c.name, c.description,
                        count(e.id) AS total, count(e.id) FILTER (WHERE e.entry_type = 'NOTE') AS notes
                 FROM categories c LEFT JOIN vault_entries e ON e.category_id = c.id
                 GROUP BY c.id ORDER BY c.id
                 """); var rs = ps.executeQuery()) {
             while (rs.next()) {
                 var category = new Category(rs.getInt("id"), rs.getString("name"));
-                result.add(new CategorySummary(category, rs.getString("description"),
-                        rs.getInt("total"), rs.getInt("notes")));
+                String description = rs.getString("description");
+                boolean legacyDefault = description == null &&
+                        (category.id() == 4 && category.name().equals("Finance")
+                        || category.id() == 5 && category.name().equals("Social"));
+                result.add(new CategorySummary(category, description == null ? "" : description,
+                        rs.getInt("total"), rs.getInt("notes"), legacyDefault));
             }
         }
         try (var ps = c.prepareStatement("""

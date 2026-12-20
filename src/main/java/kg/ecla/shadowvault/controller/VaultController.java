@@ -2,9 +2,11 @@ package kg.ecla.shadowvault.controller;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -49,6 +51,7 @@ final class VaultController {
     private GeneratorController generatorPage, editorGenerator;
     private SecurityCenterController auditPage;
     private BackupController backupDialog;
+    private TourController tour;
     private Node editorPane;
     private UUID editingId;
     private boolean updating, narrow, emptyVault, writing, notesOnly;
@@ -138,11 +141,11 @@ final class VaultController {
         (notesOnly ? notes : all).requestFocus();
     }
 
-    @FXML private void manage() { openCategories(false); }
+    @FXML private void manage() { openCategories(filter.getValue(), ignored -> {}); }
 
-    @FXML private void addCategory() { openCategories(true); }
+    @FXML private void addCategory() { openCategories(filter.getValue(), CategoriesController::create); }
 
-    private void openCategories(boolean create) {
+    private void openCategories(Category preferred, Consumer<CategoriesController> afterLoad) {
         if (writing) return;
         leaveTools();
         if (categoryPage == null) {
@@ -164,14 +167,14 @@ final class VaultController {
                 return;
             }
         }
-        refreshCategories(filter.getValue(), create);
+        refreshCategories(preferred, afterLoad);
     }
 
     void refreshCategories(Category preferred) {
-        refreshCategories(preferred, false);
+        refreshCategories(preferred, ignored -> {});
     }
 
-    private void refreshCategories(Category preferred, boolean create) {
+    private void refreshCategories(Category preferred, Consumer<CategoriesController> afterLoad) {
         cancelList.run();
         categoryPage.loading();
         cancelList = tasks.run(() -> context.vault.categories(session), groups -> {
@@ -184,7 +187,7 @@ final class VaultController {
             updating = false;
             navigation(data, Category.ALL);
             categoryPage.populate(groups, preferred);
-            if (create) categoryPage.create();
+            afterLoad.accept(categoryPage);
         }, error -> categoryPage.failed());
     }
 
@@ -437,19 +440,69 @@ final class VaultController {
                 "Secure Notes", data.noteCount(), !managing && notesOnly);
         navButton(manage, icon("M0 2 H6 L9 5 H17 V16 H0 Z M0 8 H17"),
                 "Categories", Math.max(0, data.groups().size() - 1), managing);
+        renderSidebarCategories(data, choice);
+    }
+
+    private void renderSidebarCategories(Listing data, Category choice) {
         categories.getChildren().clear();
-        data.counts().forEach((category, count) -> {
+        var visibleGroups = data.groups().stream()
+                .filter(group -> showSidebarCategory(group, choice))
+                .sorted(Comparator.comparing(group -> !context.sidebarPins.contains(group.category().id())))
+                .toList();
+        for (CategorySummary group : visibleGroups) {
+            Category category = group.category();
+            int count = data.notesOnly() ? group.notes() : group.total();
+            boolean pinned = context.sidebarPins.contains(category.id());
             var button = new Button();
+            button.setUserData(category);
             button.setMaxWidth(Double.MAX_VALUE);
             var dot = new Region();
             dot.getStyleClass().addAll("category-dot", "dot-" + category.id());
-            navButton(button, dot, category.name(), count, category.equals(choice));
+            Node marker = pinned ? icon("M4 0 H10 M5 0 V5 L2 8 H12 L9 5 V0 M7 8 V14") : dot;
+            navButton(button, marker, category.name(), count, category.equals(choice));
+            if (pinned) button.setAccessibleText(button.getAccessibleText() + ", pinned");
             button.setOnAction(e -> {
                 if (categoryPage != null || toolsOpen()) showItems(false, category);
                 else filter.setValue(category);
             });
+            if (category.id() != null) {
+                button.setContextMenu(categoryMenu(category, pinned, data, choice));
+                button.setTooltip(new Tooltip("Right-click for category options"));
+            }
             categories.getChildren().add(button);
+        }
+    }
+
+    private boolean showSidebarCategory(CategorySummary group, Category choice) {
+        Category category = group.category();
+        if (category.equals(choice) || context.sidebarPins.contains(category.id())) return true;
+        if (category.equals(Category.NONE)) return (notesOnly ? group.notes() : group.total()) > 0;
+        return !group.legacyDefault() || group.total() > 0;
+    }
+
+    private ContextMenu categoryMenu(Category category, boolean pinned, Listing data, Category choice) {
+        var pin = new MenuItem(pinned ? "Unpin" : "Pin to top");
+        pin.setOnAction(event -> {
+            context.sidebarPins.set(category.id(), !pinned);
+            renderSidebarCategories(data, choice);
+            categories.getChildren().stream().filter(node -> category.equals(node.getUserData()))
+                    .findFirst().ifPresent(Node::requestFocus);
         });
+        var rename = new MenuItem("Rename…");
+        rename.setOnAction(event -> editSidebarCategory(category, CategoriesController::edit));
+        var delete = new MenuItem("Delete…");
+        delete.setOnAction(event -> editSidebarCategory(category, CategoriesController::delete));
+        return new ContextMenu(pin, new SeparatorMenuItem(), rename, delete);
+    }
+
+    private void editSidebarCategory(Category category, Consumer<CategoriesController> action) {
+        openCategories(category, controller -> {
+            if (controller.hasSelected(category)) action.accept(controller);
+        });
+    }
+
+    void removeCategoryPin(Category category) {
+        context.sidebarPins.set(category.id(), false);
     }
 
     private void navButton(Button button, Node symbol, String text, int count, boolean active) {
@@ -628,6 +681,23 @@ final class VaultController {
         }
     }
 
+    @FXML void quickTour() {
+        if (overlay.isVisible()) return;
+        var controller = new TourController(() -> {
+            context.completeTour();
+            dismiss();
+        });
+        try {
+            var panel = Navigator.load("tour", controller);
+            tour = controller;
+            modal(panel);
+            controller.focus();
+        } catch (IOException e) {
+            controller.close();
+            showError("Could not open the quick tour.");
+        }
+    }
+
     void dismiss() {
         if (writing) return;
         clearModal();
@@ -644,6 +714,8 @@ final class VaultController {
     }
 
     void clearModal() {
+        if (tour != null) tour.close();
+        tour = null;
         if (backupDialog != null) backupDialog.close();
         backupDialog = null;
         if (editorGenerator != null) editorGenerator.close();
