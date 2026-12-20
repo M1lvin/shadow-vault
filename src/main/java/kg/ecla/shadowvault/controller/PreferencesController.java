@@ -17,7 +17,9 @@ import kg.ecla.shadowvault.service.PreferenceStore;
 final class PreferencesController {
     @FXML private VBox preferencesCard, stylePage, workspacePage, privacyPage, generatorPage;
     @FXML private ScrollPane settingsScroll;
-    @FXML private Label preferencesTitle, preferencesStep, preferencesStatus, presetLengthLabel, accentName;
+    @FXML private StackPane setupHeader;
+    @FXML private HBox stepProgress, settingsHeading, settingsTabs;
+    @FXML private Label stepTitle, preferencesStep, preferencesStatus, presetLengthLabel, accentName;
     @FXML private HBox themeChoices, swatches, avatars;
     @FXML private ComboBox<Motion> motionStyle;
     @FXML private ComboBox<Density> density;
@@ -27,7 +29,7 @@ final class PreferencesController {
     @FXML private CheckBox rounded, landscape, largeText, previewDetails, showWebsites, showCounts, hideOwner,
             minimizeLock, presetUpper, presetLower, presetDigits, presetSymbols;
     @FXML private Slider presetLength;
-    @FXML private Button styleTab, workspaceTab, privacyTab, generatorTab, savePreferences, cancelPreferences,
+    @FXML private Button resetPreferences, styleTab, workspaceTab, privacyTab, generatorTab, savePreferences, cancelPreferences,
             previousStep, previewMotion;
     private List<Button> tabs;
     private List<VBox> pages;
@@ -35,14 +37,19 @@ final class PreferencesController {
     private final Tasks tasks;
     private final Consumer<Preferences> preview;
     private final Consumer<Boolean> finish;
+    private final Consumer<PreferencesController> openGuide;
     private final boolean firstRun;
+    private boolean guided;
+    private Landscape banner;
     private Theme theme;
     private Accent accent;
     private Avatar avatar;
     private int index;
     private Animation animation;
 
-    PreferencesController(PreferenceStore store, Tasks tasks, Consumer<Preferences> preview, Consumer<Boolean> finish) {
+    PreferencesController(PreferenceStore store, Tasks tasks, Consumer<Preferences> preview,
+                          Consumer<PreferencesController> openGuide, Consumer<Boolean> finish) {
+        this.openGuide = openGuide;
         this.store = store;
         this.tasks = tasks;
         this.preview = preview;
@@ -54,8 +61,6 @@ final class PreferencesController {
         tabs = List.of(styleTab, workspaceTab, privacyTab, generatorTab);
         pages = List.of(stylePage, workspacePage, privacyPage, generatorPage);
         tabs.forEach(tab -> tab.setOnAction(e -> page(tabs.indexOf(tab))));
-        preferencesTitle.setText(firstRun ? "Personalize your vault" : "Settings");
-        cancelPreferences.setText(firstRun ? "Use defaults" : "Cancel");
         Appearance.options(motionStyle, Motion.values(), "");
         Appearance.options(density, Density.values(), "");
         Appearance.options(startPage, Home.values(), "");
@@ -82,13 +87,45 @@ final class PreferencesController {
         fill(store.current());
         page(0);
         boxes().values().forEach(box -> box.setOnAction(e -> {
-            if (box.isSelected()) message("Changes apply on this device. You can revisit Settings at any time.", false);
+            if (box.isSelected()) hint();
         }));
         for (var box : List.of(rounded, largeText, landscape, hideOwner, showCounts, showWebsites)) {
             box.setOnAction(e -> update());
         }
         density.setOnAction(e -> update());
         motionStyle.setOnAction(e -> { update(); animate(); });
+    }
+
+    @FXML void guide() {
+        if (guided || preferencesCard.isDisabled()) return;
+        guided = true;
+        visible(settingsHeading, false);
+        visible(settingsTabs, false);
+        settingsTabs.setDisable(true);
+        visible(resetPreferences, false);
+        visible(setupHeader, true);
+        visible(stepProgress, true);
+        if (firstRun) cancelPreferences.setText("Set up later");
+        banner = new Landscape(Landscape.Size.BANNER, theme, rounded.isSelected());
+        setupHeader.getChildren().addFirst(banner);
+        for (int i = 0; i < pages.size(); i++) {
+            var bar = new Region();
+            bar.getStyleClass().add("step-bar");
+            bar.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(bar, Priority.ALWAYS);
+            stepProgress.getChildren().add(bar);
+        }
+        preferencesCard.getStyleClass().add("setup-card");
+        preferencesCard.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        page(0);
+        update();
+        openGuide.accept(this);
+    }
+
+    VBox card() { return preferencesCard; }
+
+    void requestClose() {
+        if (!preferencesCard.isDisabled()) cancelPreferences.fire();
     }
 
     static String avatarText(Avatar value, String initial) {
@@ -175,7 +212,13 @@ final class PreferencesController {
         }
         accentName.setText(Appearance.label(accent));
         previewMotion.setDisable(motionStyle.getValue() == Motion.OFF);
-        preview.accept(draft(false));
+        var value = draft(false);
+        if (guided) {
+            Appearance.apply(preferencesCard, value);
+            banner.setTheme(value.theme(), value.rounded());
+        } else {
+            preview.accept(value);
+        }
     }
 
     private static void highlight(Node node, boolean chosen) {
@@ -191,11 +234,22 @@ final class PreferencesController {
             visible(pages.get(i), i == index);
         }
         settingsScroll.setVvalue(0);
-        preferencesStep.setText(firstRun ? "Step " + (index + 1) + " of 4" : "This device");
-        savePreferences.setText(firstRun ? index < 3 ? "Next" : "Finish setup" : "Save changes");
-        visible(previousStep, firstRun && index > 0);
-        message("Changes apply on this device. You can revisit Settings at any time.", false);
+        if (guided) {
+            stepTitle.setText(tabs.get(index).getText());
+            preferencesStep.setText("Step " + (index + 1) + " of " + pages.size());
+            for (int i = 0; i < pages.size(); i++) highlight(stepProgress.getChildren().get(i), i <= index);
+        }
+        boolean last = index == pages.size() - 1;
+        savePreferences.setText(guided ? (last ? "Finish setup" : "Next") : "Save changes");
+        visible(previousStep, guided && index > 0);
+        hint();
         animate();
+    }
+
+    private void hint() {
+        if (!guided) message("Changes apply on this device.", false);
+        else if (index == pages.size() - 1) message("Finish setup to save all four steps on this device.", false);
+        else message("Up next  ·  " + tabs.get(index + 1).getText(), false);
     }
 
     private static void visible(Node node, boolean value) {
@@ -203,7 +257,10 @@ final class PreferencesController {
         node.setVisible(value);
     }
 
-    void focus() { tabs.get(index).requestFocus(); }
+    void focus() {
+        if (guided) savePreferences.requestFocus();
+        else tabs.get(index).requestFocus();
+    }
 
     @FXML private void animate() {
         if (animation != null) animation.stop();
@@ -216,16 +273,21 @@ final class PreferencesController {
         message("Defaults selected. Save to keep them.", false);
     }
 
-    @FXML private void previous() { page(index - 1); }
+    @FXML private void previous() {
+        if (guided && index > 0) {
+            page(index - 1);
+            if (index == 0) focus();
+        }
+    }
 
     @FXML private void next() {
-        if (firstRun && index < 3) {
+        if (guided && index < pages.size() - 1) {
             page(index + 1);
             return;
         }
         Preferences value = draft(true);
         if (value == null) {
-            page(3);
+            page(pages.size() - 1);
             message("Select at least one character group.", true);
             presetUpper.requestFocus();
             return;
@@ -234,8 +296,7 @@ final class PreferencesController {
     }
 
     @FXML private void cancel() {
-        if (firstRun) persist(Preferences.DEFAULT);
-        else finish.accept(false);
+        finish.accept(false);
     }
 
     private void persist(Preferences value) {
@@ -246,10 +307,6 @@ final class PreferencesController {
         }, saved -> finish.accept(true), error -> {
             preferencesCard.setDisable(false);
             message("Could not save settings. Check folder permissions and try again.", true);
-            if (firstRun) {
-                cancelPreferences.setText("Skip for now");
-                cancelPreferences.setOnAction(e -> finish.accept(false));
-            }
         });
     }
 

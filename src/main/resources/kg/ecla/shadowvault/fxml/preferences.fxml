@@ -2,12 +2,23 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="preferencesCard" styleClass="dialog-card,preferences" maxWidth="792" prefHeight="610" maxHeight="610" minHeight="0" spacing="16">
-    <HBox alignment="CENTER_LEFT" spacing="12">
-        <Label fx:id="preferencesTitle" styleClass="heading"/>
+    <StackPane fx:id="setupHeader" prefHeight="96" minHeight="96" managed="false" visible="false">
+        <HBox alignment="CENTER_LEFT" styleClass="setup-heading" spacing="14">
+            <VBox alignment="CENTER_LEFT" spacing="3">
+                <Label text="PERSONALIZE YOUR VAULT" styleClass="eyebrow"/>
+                <Label fx:id="stepTitle" styleClass="heading"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="preferencesStep" styleClass="chip"/>
+        </HBox>
+    </StackPane>
+    <HBox fx:id="stepProgress" spacing="8" managed="false" visible="false" mouseTransparent="true"/>
+    <HBox fx:id="settingsHeading" alignment="CENTER_LEFT" spacing="12">
+        <Label fx:id="preferencesTitle" text="Settings" styleClass="heading"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Label fx:id="preferencesStep" styleClass="chip"/>
+        <Button fx:id="guidedSetup" text="Guided setup" styleClass="link-button" onAction="#guide"/>
     </HBox>
-    <HBox styleClass="tab-track" spacing="4">
+    <HBox fx:id="settingsTabs" styleClass="tab-track" spacing="4">
         <Button text="Appearance" fx:id="styleTab" styleClass="pref-tab" HBox.hgrow="ALWAYS" prefWidth="170"/>
         <Button text="Workspace" fx:id="workspaceTab" styleClass="pref-tab" HBox.hgrow="ALWAYS" prefWidth="170"/>
         <Button text="Privacy" fx:id="privacyTab" styleClass="pref-tab" HBox.hgrow="ALWAYS" prefWidth="170"/>
@@ -96,7 +107,7 @@
     <HBox spacing="10" alignment="CENTER_RIGHT">
         <Button fx:id="resetPreferences" text="Reset to defaults" styleClass="link-button" onAction="#reset"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Button fx:id="cancelPreferences" onAction="#cancel" cancelButton="true"/>
+        <Button fx:id="cancelPreferences" text="Cancel" onAction="#cancel" cancelButton="true"/>
         <Button fx:id="previousStep" text="Back" onAction="#previous"/>
         <Button fx:id="savePreferences" onAction="#next" styleClass="primary" defaultButton="true"/>
     </HBox>

@@ -19,7 +19,7 @@ import kg.ecla.shadowvault.model.Preferences;
 /** One timer per unlocked session. A pending lock survives a native file picker or restore. */
 final class SessionLock implements AutoCloseable {
     private final Clock clock;
-    private final Node root;
+    private Node root;
     private final ReadOnlyBooleanProperty minimized;
     private final BooleanSupplier lock;
     private final EventHandler<InputEvent> activity = this::input;
@@ -33,15 +33,22 @@ final class SessionLock implements AutoCloseable {
 
     SessionLock(Clock clock, Node root, ReadOnlyBooleanProperty minimized, Preferences prefs, BooleanSupplier lock) {
         this.clock = clock;
-        this.root = root;
         this.minimized = minimized;
         this.lock = lock;
         this.prefs = prefs;
         lastInput = clock.millis();
-        root.addEventFilter(InputEvent.ANY, activity);
+        watch(root);
         minimized.addListener(visibility);
         timer.setCycleCount(Timeline.INDEFINITE);
         timer.play();
+    }
+
+    // Track the active window, including the modal setup scene.
+    void watch(Node target) {
+        if (closed) return;
+        if (root != null) root.removeEventFilter(InputEvent.ANY, activity);
+        root = target;
+        root.addEventFilter(InputEvent.ANY, activity);
     }
 
     void apply(Preferences prefs) { this.prefs = prefs; }

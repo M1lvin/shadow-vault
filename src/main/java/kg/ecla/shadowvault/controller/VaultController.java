@@ -18,6 +18,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
 import javafx.scene.shape.SVGPath;
+import javafx.stage.Stage;
 import javafx.util.Duration;
 import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.model.*;
@@ -32,6 +33,7 @@ final class VaultController {
     @FXML private Label greeting, searchHint, lockStatus;
     @FXML private ComboBox<Sort> sortOrder;
     private SessionLock lock;
+    private Stage setupWindow;
     private Landscape banner;
     private Preferences visual;
     @FXML private Label counter, avatar, owner, emptyTitle, emptyText, status, pageTitle;
@@ -126,7 +128,9 @@ final class VaultController {
                 javafx.css.PseudoClass.getPseudoClass("short"), h.doubleValue() < 730));
         shell.widthProperty().addListener((_, _, width) -> resize(width.doubleValue()));
         applyPreferences(visual, visual.sort());
-        if (visual.home() == Home.SECURE_NOTES) showItems(true, Category.ALL);
+        // Wait for the initial settings before listing or decrypting any items.
+        if (!context.preferences.configured()) workspace.setVisible(false);
+        else if (visual.home() == Home.SECURE_NOTES) showItems(true, Category.ALL);
         else refresh(null);
     }
 
@@ -159,7 +163,7 @@ final class VaultController {
     }
 
     void welcome() {
-        if (!context.preferences.configured()) settings();
+        if (!context.preferences.configured()) settings(true);
         else if (context.needsTour()) quickTour();
     }
 
@@ -202,11 +206,23 @@ final class VaultController {
         });
     }
 
-    @FXML private void settings() {
+    private void openGuide(PreferencesController controller) {
+        overlay.getChildren().remove(controller.card());
+        setupWindow = navigator.setupWindow(controller);
+        var content = setupWindow.getScene();
+        lock.watch(controller.card());
+        content.addEventFilter(KeyEvent.KEY_PRESSED, this::shortcut);
+        setupWindow.show();
+        controller.focus();
+    }
+
+    @FXML private void settings() { settings(false); }
+
+    private void settings(boolean setup) {
         if (writing || overlay.isVisible() || (categoryPage != null && categoryPage.isLoading())) return;
-        boolean setup = !context.preferences.configured();
-        var controller = new PreferencesController(context.preferences, tasks, this::preview, saved -> {
+        var controller = new PreferencesController(context.preferences, tasks, this::preview, this::openGuide, saved -> {
             clearModal();
+            workspace.setVisible(true);
             applyPreferences(preferences(), saved ? preferences().sort() : sortOrder.getValue());
             if (saved && generatorPage != null) generatorPage.apply(preferences());
             if (setup) {
@@ -220,8 +236,13 @@ final class VaultController {
             var panel = Navigator.load("preferences", controller);
             clearDetails();
             modal(panel);
-            controller.focus();
+            if (setup) controller.guide();
+            else controller.focus();
         } catch (IOException e) {
+            if (setup) {
+                workspace.setVisible(true);
+                refresh(null);
+            }
             showError("Could not open settings.");
         }
     }
@@ -921,6 +942,11 @@ final class VaultController {
     }
 
     void clearModal() {
+        if (setupWindow != null) {
+            lock.watch(shell);
+            setupWindow.hide();
+            setupWindow = null;
+        }
         if (tour != null) tour.close();
         tour = null;
         if (backupDialog != null) backupDialog.close();

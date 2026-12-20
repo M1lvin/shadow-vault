@@ -8,6 +8,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
+import javafx.stage.Modality;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import kg.ecla.shadowvault.App;
@@ -73,6 +74,32 @@ public final class Navigator implements AutoCloseable {
     }
 
     ReadOnlyBooleanProperty minimized() { return stage.iconifiedProperty(); }
+
+    Stage setupWindow(PreferencesController controller) {
+        var window = new Stage();
+        window.initOwner(stage);
+        window.initModality(Modality.WINDOW_MODAL);
+        window.setTitle("SHADOW VAULT  ·  Guided setup");
+        window.getIcons().setAll(stage.getIcons());
+        var bounds = Screen.getScreensForRectangle(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight())
+                .stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
+        var content = new Scene(controller.card(), Math.min(818, bounds.getWidth() - 32),
+                Math.min(656, bounds.getHeight() - 66));
+        content.getStylesheets().setAll(scene.getStylesheets());
+        window.setScene(content);
+        window.setResizable(false);
+        window.setOnCloseRequest(event -> {
+            event.consume();
+            controller.requestClose();
+        });
+        window.setOnShown(event -> {
+            double x = stage.getX() + (stage.getWidth() - window.getWidth()) / 2;
+            double y = stage.getY() + (stage.getHeight() - window.getHeight()) / 2;
+            window.setX(Math.max(bounds.getMinX(), Math.min(x, bounds.getMaxX() - window.getWidth())));
+            window.setY(Math.max(bounds.getMinY(), Math.min(y, bounds.getMaxY() - window.getHeight())));
+        });
+        return window;
+    }
 
     void unlock(Session session) {
         if (!context.auth.isCurrent(session)) return;

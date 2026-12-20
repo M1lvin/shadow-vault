@@ -96,7 +96,14 @@ class FxScenarioIT {
         assertTrue(context.awaitClosed(10));
     }
 
-    private Node node(String id) { return stage.getScene().lookup("#" + id); }
+    private Stage activeWindow() {
+        return javafx.stage.Window.getWindows().stream()
+                .filter(Stage.class::isInstance).map(Stage.class::cast)
+                .filter(window -> window.getOwner() == stage && window.isShowing())
+                .findFirst().orElse(stage);
+    }
+
+    private Node node(String id) { return activeWindow().getScene().lookup("#" + id); }
     private String label(String id) { return ((Label) node(id)).getText(); }
 
     @SuppressWarnings("unchecked")
@@ -125,7 +132,7 @@ class FxScenarioIT {
 
     private void key(String field, KeyCode code, boolean controlDown) throws Exception {
         fx(() -> {
-            stage.getScene().getRoot().applyCss();
+            activeWindow().getScene().getRoot().applyCss();
             Node target = node(field);
             target.requestFocus();
             target.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, controlDown, false, false));
@@ -146,10 +153,10 @@ class FxScenarioIT {
     private void snapshot(String name) throws Exception {
         // Wait for the scene transition and at least one layout pulse in this test thread.
         TimeUnit.MILLISECONDS.sleep(350);
-        for (int pulse = 0; pulse < 30 && fx(() -> stage.getScene().getRoot().getOpacity() < 1); pulse++)
+        for (int pulse = 0; pulse < 30 && fx(() -> activeWindow().getScene().getRoot().getOpacity() < 1); pulse++)
             TimeUnit.MILLISECONDS.sleep(50);
         BufferedImage image = fx(() -> {
-            var frame = stage.getScene().snapshot(null);
+            var frame = activeWindow().getScene().snapshot(null);
             int w = (int) frame.getWidth(), h = (int) frame.getHeight();
             int[] pixels = new int[w * h];
             frame.getPixelReader().getPixels(0, 0, w, h, PixelFormat.getIntArgbInstance(), pixels, 0, w);
@@ -533,6 +540,23 @@ class FxScenarioIT {
         type("password", "temporary test phrase");
         press("submit");
         until("setup", () -> node("savePreferences") != null);
+        assertNotSame(stage, fx(this::activeWindow));
+        assertEquals(javafx.stage.Modality.WINDOW_MODAL, fx(() -> activeWindow().getModality()));
+        assertFalse(fx(() -> stage.getScene().lookup("#workspace").isVisible()));
+        assertTrue(fx(() -> node("settingsTabs").isDisabled() && !node("settingsTabs").isVisible()));
+        assertStep(1, "Appearance");
+    }
+
+    private void assertStep(int number, String title) throws Exception {
+        assertEquals("Step " + number + " of 4", fx(() -> label("preferencesStep")));
+        assertEquals(title, fx(() -> label("stepTitle")));
+        assertEquals(number == 4 ? "Finish setup" : "Next", fx(() -> ((Button) node("savePreferences")).getText()));
+        var pages = java.util.List.of("stylePage", "workspacePage", "privacyPage", "generatorPage");
+        for (int i = 0; i < pages.size(); i++) {
+            String id = pages.get(i);
+            assertEquals(i == number - 1, fx(() -> node(id).isVisible() && node(id).isManaged()));
+        }
+        assertEquals(number != 1, fx(() -> node("previousStep").isVisible()));
     }
 
     @Test void setupPreviewSaveRestartAndReset() throws Exception {
@@ -550,13 +574,16 @@ class FxScenarioIT {
         choose("density", Density.COMPACT);
         toggle("largeText");
         toggle("rounded");
-        assertTrue(fx(() -> node("shell").getStyleClass().contains("glacier")));
-        assertFalse(fx(() -> node("shell").getStyleClass().contains("animated")));
+        assertTrue(fx(() -> node("preferencesCard").getStyleClass().contains("glacier")));
+        assertFalse(fx(() -> node("preferencesCard").getStyleClass().contains("animated")));
         assertTrue(fx(() -> node("previewMotion").isDisabled()));
-        press("savePreferences");
-        assertEquals("Step 2 of 4", fx(() -> label("preferencesStep")));
+        key("savePreferences", KeyCode.ENTER);
+        assertStep(2, "Workspace");
         press("previousStep");
-        press("workspaceTab");
+        assertStep(1, "Appearance");
+        assertTrue(fx(() -> node("pickGLACIER").getStyleClass().contains("chosen")));
+        press("savePreferences");
+        assertStep(2, "Workspace");
         press("pickSTAR");
         choose("startPage", Home.SECURE_NOTES);
         choose("defaultSort", Sort.REVERSE_TITLE);
@@ -565,6 +592,7 @@ class FxScenarioIT {
         toggle("showWebsites");
         snapshot("preferences-workspace");
         press("savePreferences");
+        assertStep(3, "Privacy");
         choose("revealTime", 5);
         choose("clipboardTime", 15);
         choose("idleTime", 2);
@@ -572,6 +600,8 @@ class FxScenarioIT {
         toggle("minimizeLock");
         snapshot("preferences-privacy");
         press("savePreferences");
+        assertStep(4, "Generator");
+        assertFalse(context.preferences.configured());
         fx(() -> { ((Slider) node("presetLength")).setValue(28); return null; });
         for (String id : java.util.List.of("presetUpper", "presetLower", "presetDigits", "presetSymbols")) toggle(id);
         press("savePreferences");
@@ -581,6 +611,7 @@ class FxScenarioIT {
         snapshot("preferences-generator");
         press("savePreferences");
         until("tour after setup", () -> node("tourNext") != null);
+        assertSame(stage, fx(this::activeWindow));
         press("tourSkip");
         until("notes home", () -> node("savePreferences") == null && !node("add").isDisabled());
         assertEquals("Secure Notes", fx(() -> label("pageTitle")));
@@ -631,13 +662,49 @@ class FxScenarioIT {
         assertNull(fx(() -> node("generated")));
     }
 
-    @Test void skipSetupSortAndShortcuts() throws Exception {
+    @Test void setupCloseLockAndReopen() throws Exception {
         setup(false);
         press("pickDUSK");
-        press("cancelPreferences");
-        until("defaults", () -> node("preferencesCard") == null && !node("add").isDisabled());
+        press("savePreferences");
+        fx(() -> {
+            var wizard = activeWindow();
+            wizard.fireEvent(new javafx.stage.WindowEvent(wizard, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST));
+            return null;
+        });
+        until("deferred setup", () -> activeWindow() == stage && node("add") != null && !node("add").isDisabled());
+        assertFalse(context.preferences.configured());
+        assertTrue(fx(() -> node("shell").getStyleClass().contains("aurora")));
+        press("logout");
+        until("sign in after deferral", () -> node("submit") != null);
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        press("submit");
+        until("setup repeated", () -> node("savePreferences") != null);
+        assertStep(1, "Appearance");
+        assertTrue(fx(() -> node("pickAURORA").getStyleClass().contains("chosen")));
+        key("savePreferences", KeyCode.L, true);
+        until("setup locked", () -> node("submit") != null);
+        assertSame(stage, fx(this::activeWindow));
+        assertFalse(Files.exists(temp.resolve("vault/.preferences-v1")));
+    }
+
+    @Test void completeSetupSortAndShortcuts() throws Exception {
+        setup(false);
+        for (int i = 0; i < 4; i++) press("savePreferences");
+        until("defaults", () -> node("preferencesCard") == null && node("add") != null && !node("add").isDisabled());
         assertEquals(Preferences.DEFAULT, context.preferences.current());
         assertTrue(context.preferences.configured());
+        press("openPreferences");
+        assertSame(stage, fx(this::activeWindow));
+        press("privacyTab");
+        assertTrue(fx(() -> node("privacyPage").isVisible()));
+        press("guidedSetup");
+        assertNotSame(stage, fx(this::activeWindow));
+        assertStep(1, "Appearance");
+        press("pickDUSK");
+        key("savePreferences", KeyCode.ESCAPE);
+        until("cancel second setup", () -> activeWindow() == stage && node("preferencesCard") == null);
+        assertEquals(Preferences.DEFAULT, context.preferences.current());
         for (String title : java.util.List.of("Alpine", "Forest", "River")) {
             key("search", KeyCode.N, true);
             type("title", title);
@@ -721,9 +788,10 @@ class FxScenarioIT {
             fx(() -> { guard.close(); return null; });
         }
         setup(false);
-        press("privacyTab");
+        press("savePreferences");
+        press("savePreferences");
         toggle("minimizeLock");
-        press("generatorTab");
+        press("savePreferences");
         press("savePreferences");
         until("minimize enabled", () -> node("preferencesCard") == null && !node("add").isDisabled());
         fx(() -> { stage.setIconified(true); return null; });

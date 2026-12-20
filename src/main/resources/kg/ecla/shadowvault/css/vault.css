@@ -373,3 +373,13 @@
 .actions .list-cell:filled:selected .label { -fx-text-fill: -sv-accent; }
 
 .app-icon { -sv-accent: #68E2C2; -sv-side: #101925; -fx-background-color: #101925; -fx-background-radius: 12; }
+
+/* First sign-in and Guided setup use a separate, system-framed window. */
+.root.setup-card { -fx-background-color: -sv-panel; -fx-border-width: 0; -fx-background-radius: 0; -fx-padding: 24 30; }
+.setup-heading { -fx-padding: 0 24; }
+.setup-heading .heading { -fx-text-fill: white; -fx-font-size: 29px; }
+.setup-heading .eyebrow { -fx-text-fill: #E2EFF9; -fx-font-size: 11px; }
+.setup-heading .chip { -fx-text-fill: white; -fx-background-color: rgba(12,24,40,.84); -fx-padding: 6 12; }
+.step-bar { -fx-background-color: -sv-edge; -fx-background-radius: 3; -fx-min-height: 4; -fx-pref-height: 4; }
+.step-bar.chosen { -fx-background-color: -sv-accent; }
+.setup-card #savePreferences { -fx-min-width: 124; }
