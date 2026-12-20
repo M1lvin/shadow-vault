@@ -17,6 +17,7 @@ import kg.ecla.shadowvault.db.UserDao;
 import kg.ecla.shadowvault.security.PasswordHasher;
 import kg.ecla.shadowvault.service.AuthService;
 import kg.ecla.shadowvault.service.PreferenceStore;
+import kg.ecla.shadowvault.service.LibraryStore;
 import kg.ecla.shadowvault.service.BackupService;
 import kg.ecla.shadowvault.service.VaultService;
 
@@ -32,22 +33,25 @@ public final class AppContext implements AutoCloseable {
     public final BackupService backup;
     public final SidebarPins sidebarPins;
     public final PreferenceStore preferences;
+    public final LibraryStore library;
 
     public AppContext(Path path, Clock clock) {
         this.clock = clock;
         db = new Database(path);
         tourMarker = path.resolveSibling(".tour-v1-complete");
         sidebarPins = new SidebarPins(path.toAbsolutePath().resolveSibling(".shadow-vault-sidebar-pins"), worker);
+        library = new LibraryStore(path.toAbsolutePath().resolveSibling(".shadow-vault-library-v1"));
         preferences = new PreferenceStore(path.toAbsolutePath().resolveSibling(".preferences-v1"));
         auth = new AuthService(db, new UserDao(), new PasswordHasher(), clock);
         vault = new VaultService(db, new EntryDao(), new CategoryDao(), auth, clock);
-        backup = new BackupService(new BackupDao(db), auth);
+        backup = new BackupService(new BackupDao(db), auth, library, clock);
     }
 
     public AuthService.Status initialize() throws IOException, java.sql.SQLException {
         db.open();
         tourComplete = Files.isRegularFile(tourMarker);
         sidebarPins.load();
+        library.load();
         preferences.load();
         return auth.status();
     }

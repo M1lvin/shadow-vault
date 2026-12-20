@@ -2,15 +2,19 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.SVGPath?>
+<?import javafx.scene.shape.Arc?>
+<?import javafx.scene.shape.Rectangle?>
 <StackPane fx:id="shell" xmlns:fx="http://javafx.com/fxml/1">
     <BorderPane fx:id="workspace">
         <left>
             <VBox styleClass="sidebar" prefWidth="232" minWidth="232" maxWidth="232" spacing="4">
+                <Rectangle fx:id="selectionRail" managed="false" mouseTransparent="true" x="7" width="3" height="18" arcWidth="3" arcHeight="3" styleClass="selection-rail"/>
                 <HBox alignment="CENTER_LEFT" spacing="10" styleClass="brand">
                     <fx:include source="../icons/brand.fxml"/>
                     <Label text="SHADOW VAULT" styleClass="brand-name"/>
                 </HBox>
                 <Label styleClass="section-label" text="LIBRARY"/>
+                <Button fx:id="dashboard" styleClass="nav" onAction="#dashboard" text="Dashboard" maxWidth="Infinity"/>
                 <Button fx:id="all" styleClass="nav" onAction="#all" maxWidth="Infinity" accessibleText="All items"/>
                 <Button fx:id="notes" styleClass="nav" onAction="#notes" maxWidth="Infinity" accessibleText="Secure Notes"/>
                 <Button fx:id="manage" styleClass="nav" onAction="#manage" maxWidth="Infinity" accessibleText="Categories"/>
@@ -37,7 +41,11 @@
                     </Button>
                 </HBox>
                 <HBox alignment="CENTER_LEFT" styleClass="account" spacing="10">
-                    <Label fx:id="avatar" styleClass="avatar"/>
+                    <StackPane>
+                        <Label fx:id="avatar" styleClass="avatar"/>
+                        <Arc fx:id="lockArc" radiusX="22" radiusY="22" startAngle="90" type="OPEN" managed="false"
+                             centerX="19" centerY="19" mouseTransparent="true" visible="false" styleClass="lock-arc"/>
+                    </StackPane>
                     <VBox HBox.hgrow="ALWAYS" minWidth="0" spacing="3">
                         <Label fx:id="owner" styleClass="field-label"/>
                         <HBox spacing="6" alignment="CENTER_LEFT">
@@ -83,6 +91,9 @@
                                 <Button fx:id="clearSearch" text="✕" accessibleText="Clear search" styleClass="ghost" onAction="#clearSearch"/>
                             </HBox>
                         </StackPane>
+                        <Button fx:id="showStars" accessibleText="Show favorites" onAction="#toggleStars" styleClass="favorite-filter">
+                            <tooltip><Tooltip text="Favorites"/></tooltip>
+                        </Button>
                         <ComboBox fx:id="filter" prefWidth="182" accessibleText="Filter by category"/>
                         <ComboBox fx:id="sortOrder" prefWidth="164" accessibleText="Sort items"/>
                         <Button fx:id="view" minWidth="-Infinity" text="View item" onAction="#view" styleClass="secondary"/>
@@ -98,8 +109,11 @@
                                 </columns>
                                 <placeholder>
                                     <VBox alignment="CENTER" spacing="12">
-                                        <StackPane styleClass="empty-symbol">
-                                            <SVGPath fx:id="emptyIcon" styleClass="icon" content="M2 9 H26 V28 H2 Z M7 9 V6 A7 7 0 0 1 21 6 V9 M14 16 V21"/>
+                                        <StackPane styleClass="empty-art">
+                                            <fx:include source="../icons/constellation.fxml"/>
+                                            <StackPane styleClass="empty-symbol">
+                                                <SVGPath fx:id="emptyIcon" styleClass="icon"/>
+                                            </StackPane>
                                         </StackPane>
                                         <Label fx:id="emptyTitle" text="Loading items…" styleClass="subheading"/>
                                         <Label fx:id="emptyText" styleClass="muted"/>
@@ -115,4 +129,5 @@
         </center>
     </BorderPane>
     <StackPane fx:id="overlay" styleClass="scrim" managed="false" visible="false"/>
+    <Label fx:id="toast" styleClass="toast" StackPane.alignment="BOTTOM_CENTER" visible="false" managed="false" mouseTransparent="true"/>
 </StackPane>

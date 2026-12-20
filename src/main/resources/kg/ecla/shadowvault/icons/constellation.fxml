@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.Group?>
+<?import javafx.scene.shape.*?>
+<Group xmlns:fx="http://javafx.com/fxml/1" mouseTransparent="true">
+    <Circle centerX="134" centerY="70" radius="64" styleClass="halo"/>
+    <Circle centerX="134" centerY="70" radius="50" styleClass="orbit"/>
+    <Ellipse centerX="134" centerY="70" radiusX="118" radiusY="38" rotate="-14" styleClass="orbit,dotted"/>
+    <SVGPath styleClass="orbit" content="M2 77 L44 40 L89 47 M182 87 L229 105 L266 64"/>
+    <Group rotate="-14">
+        <Rectangle x="45" y="50" width="57" height="37" arcWidth="12" arcHeight="12" styleClass="orbit-card"/>
+        <Circle centerX="58" centerY="64" radius="5" styleClass="spark"/>
+        <SVGPath styleClass="orbit-line" content="M70 62 H90 M70 67 H80 M54 77 H57 M62 77 H65 M70 77 H73 M78 77 H81 M86 77 H89"/>
+    </Group>
+    <Group rotate="15">
+        <Rectangle x="177" y="39" width="37" height="48" arcWidth="10" arcHeight="10" styleClass="orbit-card"/>
+        <SVGPath styleClass="orbit-line" content="M186 51 H194 M186 61 H205 M186 68 H205 M186 75 H198"/>
+    </Group>
+    <Circle centerX="44" centerY="40" radius="2.6" styleClass="spark"/>
+    <Circle centerX="2" centerY="77" radius="2" styleClass="spark"/>
+    <Circle centerX="229" centerY="105" radius="2.6" styleClass="spark"/>
+    <Circle centerX="266" centerY="64" radius="2" styleClass="spark"/>
+    <Circle centerX="148" centerY="22" radius="2.5" styleClass="spark"/>
+    <Circle centerX="120" centerY="118" radius="2.5" styleClass="spark"/>
+    <SVGPath styleClass="spark" content="M81 14 Q82 22 89 23 Q82 24 81 32 Q80 24 73 23 Q80 22 81 14 Z
+        M227 18 Q228 29 237 30 Q228 31 227 42 Q226 31 217 30 Q226 29 227 18 Z
+        M55 104 Q56 110 62 111 Q56 112 55 118 Q54 112 48 111 Q54 110 55 104 Z
+        M178 108 Q179 116 186 117 Q179 118 178 126 Q177 118 170 117 Q177 116 178 108 Z"/>
+</Group>

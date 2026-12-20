@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
 import kg.ecla.shadowvault.model.Preferences;
 import kg.ecla.shadowvault.service.PasswordGenerator;
 import kg.ecla.shadowvault.service.PasswordGenerator.Group;
@@ -12,16 +13,16 @@ import kg.ecla.shadowvault.service.PasswordGenerator.Group;
 final class GeneratorController implements AutoCloseable {
     @FXML private TextField generatorLength;
     @FXML private CheckBox upper, lower, digits, symbols;
-    @FXML private Label generated, generatorStatus;
+    @FXML private Label generatorTitle, generated, generatorStatus;
+    @FXML private HBox quickLengths;
     @FXML private Button generate, toggleGenerated, copyGenerated, useGenerated, closeGenerator;
     private final Tasks tasks;
     private final PasswordClipboard clipboard;
     private final Consumer<String> use;
     private final Runnable dismiss;
     private String password;
-    private boolean shown;
+    private RevealTimer timer;
     private Preferences prefs;
-    private final javafx.animation.PauseTransition hide = new javafx.animation.PauseTransition();
 
     GeneratorController(Tasks tasks, PasswordClipboard clipboard, Preferences prefs, Consumer<String> use, Runnable dismiss) {
         this.prefs = prefs;
@@ -36,10 +37,8 @@ final class GeneratorController implements AutoCloseable {
             syncDefaults(next);
         }
         prefs = next;
-        hide.stop();
-        shown = false;
+        timer.stop();
         display();
-        hide.setDuration(javafx.util.Duration.seconds(next.revealSeconds()));
     }
 
     private void syncDefaults(Preferences value) {
@@ -50,8 +49,18 @@ final class GeneratorController implements AutoCloseable {
 
     @FXML private void initialize() {
         syncDefaults(prefs);
-        hide.setDuration(javafx.util.Duration.seconds(prefs.revealSeconds()));
-        hide.setOnFinished(e -> { shown = false; display(); });
+        timer = new RevealTimer(toggleGenerated, this::display);
+        generatorTitle.setGraphic(Glyph.KEY.icon());
+        for (int length : new int[]{12, 16, 20, 24, 32}) {
+            String value = Integer.toString(length);
+            var button = new Button(value);
+            button.setId("length" + length);
+            button.setAccessibleText("Set length to " + value);
+            button.setOnAction(_ -> generatorLength.setText(value));
+            generatorLength.textProperty().subscribe(current ->
+                    button.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("chosen"), value.equals(current)));
+            quickLengths.getChildren().add(button);
+        }
         useGenerated.setVisible(use != null);
         useGenerated.setManaged(use != null);
         closeGenerator.setVisible(use != null);
@@ -68,9 +77,8 @@ final class GeneratorController implements AutoCloseable {
     void focus() { generatorLength.requestFocus(); }
 
     @FXML private void generate() {
-        hide.stop();
+        timer.stop();
         password = null;
-        shown = false;
         display();
         int length;
         try {
@@ -99,7 +107,7 @@ final class GeneratorController implements AutoCloseable {
             password = value;
             generate.setDisable(false);
             display();
-            message("Password generated.", false);
+            message("Password generated. " + length + " characters.", false);
         }, error -> {
             generate.setDisable(false);
             message("Could not generate a password. Try again.", true);
@@ -114,17 +122,14 @@ final class GeneratorController implements AutoCloseable {
 
     private void display() {
         boolean available = password != null;
-        generated.setText(available ? (shown ? password : "•".repeat(Math.min(24, password.length()))) : "No password yet");
-        toggleGenerated.setText(shown ? "Hide" : "Show");
+        generated.setText(available ? (timer.shown() ? password : "•".repeat(Math.min(24, password.length()))) : "No password yet");
         toggleGenerated.setDisable(!available);
         copyGenerated.setDisable(!available);
         useGenerated.setDisable(!available);
     }
 
     @FXML private void toggle() {
-        shown = !shown;
-        if (shown) hide.playFromStart();
-        else hide.stop();
+        timer.toggle(prefs.revealSeconds());
         display();
     }
 
@@ -143,9 +148,8 @@ final class GeneratorController implements AutoCloseable {
 
     @Override public void close() {
         tasks.close();
-        hide.stop();
+        if (timer != null) timer.stop();
         password = null;
-        shown = false;
         if (generated != null) display();
     }
 }

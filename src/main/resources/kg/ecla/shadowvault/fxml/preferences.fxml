@@ -12,7 +12,7 @@
             <Label fx:id="preferencesStep" styleClass="chip"/>
         </HBox>
     </StackPane>
-    <HBox fx:id="stepProgress" spacing="8" managed="false" visible="false" mouseTransparent="true"/>
+    <HBox fx:id="stepProgress" alignment="CENTER" spacing="12" managed="false" visible="false" mouseTransparent="true"/>
     <HBox fx:id="settingsHeading" alignment="CENTER_LEFT" spacing="12">
         <Label fx:id="preferencesTitle" text="Settings" styleClass="heading"/>
         <Region HBox.hgrow="ALWAYS"/>
@@ -42,10 +42,24 @@
                     <Label text="List spacing" styleClass="field-label"/>
                     <ComboBox fx:id="density" accessibleText="List spacing" prefWidth="142"/>
                 </HBox>
-                <HBox spacing="26">
+                <HBox spacing="18">
                     <CheckBox fx:id="rounded" text="Rounded corners"/>
                     <CheckBox fx:id="largeText" text="Larger text"/>
                     <CheckBox fx:id="landscape" text="Scenic header"/>
+                    <CheckBox fx:id="liveScenery" text="Live scenery">
+                        <tooltip><Tooltip text="Stars, clouds and ripples in Glide mode"/></tooltip>
+                    </CheckBox>
+                </HBox>
+                <HBox fx:id="previewRow" spacing="12" alignment="CENTER_LEFT" styleClass="preview-row">
+                    <Label fx:id="previewBadge"/>
+                    <VBox spacing="1" alignment="CENTER_LEFT">
+                        <Label text="Design archive" styleClass="field-label"/>
+                        <Label fx:id="previewAddress" styleClass="muted,small"/>
+                    </VBox>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="previewTag"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label text="LIVE PREVIEW" styleClass="eyebrow"/>
                 </HBox>
             </VBox>
             <VBox fx:id="workspacePage" spacing="17">
@@ -64,7 +78,15 @@
                 <CheckBox fx:id="previewDetails" text="Open item details automatically on wide screens"/>
                 <CheckBox fx:id="showWebsites" text="Show website addresses in the list"/>
                 <CheckBox fx:id="showCounts" text="Show counts in the sidebar"/>
-                <Label text="Ctrl+F  Search      Ctrl+N  New item      Ctrl+Shift+N  New note      Ctrl+,  Settings" styleClass="muted,small"/>
+                <HBox spacing="9" alignment="CENTER_LEFT" styleClass="shortcuts">
+                    <Label text="Ctrl F" styleClass="keycap"/><Label text="Search" styleClass="muted,small"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label text="Ctrl N" styleClass="keycap"/><Label text="New item" styleClass="muted,small"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label text="Ctrl Shift N" styleClass="keycap"/><Label text="New note" styleClass="muted,small"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label text="Ctrl ," styleClass="keycap"/><Label text="Settings" styleClass="muted,small"/>
+                </HBox>
             </VBox>
             <VBox fx:id="privacyPage" spacing="15">
                 <Label text="Privacy on this device" styleClass="subheading"/>
@@ -100,6 +122,7 @@
                     <CheckBox fx:id="presetSymbols" text="Symbols" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
                 </GridPane>
                 <Label text="You can change these for each password. Generated passwords are never saved in settings." styleClass="count-tile" wrapText="true" maxWidth="Infinity"/>
+                <Label fx:id="setupSummary" styleClass="setup-summary" wrapText="true" maxWidth="Infinity" managed="false" visible="false"/>
             </VBox>
         </StackPane>
     </ScrollPane>

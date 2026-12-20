@@ -61,6 +61,14 @@ final class Appearance {
         return animation;
     }
 
+    static int rowHeight(Preferences p) {
+        return switch (p.density()) {
+            case COMPACT -> p.largeText() ? 51 : 46;
+            case REGULAR -> 62;
+            case ROOMY -> 76;
+        };
+    }
+
     static String label(Object value) {
         return switch (value) {
             case Sort.TITLE -> "Title A–Z";

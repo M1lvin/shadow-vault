@@ -33,9 +33,10 @@ public final class PreferenceStore {
             p.load(new java.io.ByteArrayInputStream(bytes));
             var groups = EnumSet.noneOf(Group.class);
             for (String name : p.getProperty("groups", "").split(",")) groups.add(Group.valueOf(name));
+            p.putIfAbsent("liveScenery", "true");
             current = new Preferences(Theme.valueOf(p.getProperty("theme", "")),
                     Accent.valueOf(p.getProperty("accent", "")), Motion.valueOf(p.getProperty("motion", "")),
-                    flag(p, "rounded"), flag(p, "landscape"), Density.valueOf(p.getProperty("density", "")),
+                    flag(p, "rounded"), flag(p, "landscape"), flag(p, "liveScenery"), Density.valueOf(p.getProperty("density", "")),
                     flag(p, "largeText"), Home.valueOf(p.getProperty("home", "")),
                     Sort.valueOf(p.getProperty("sort", "")), flag(p, "preview"), flag(p, "showWebsites"),
                     flag(p, "showCounts"), flag(p, "hideOwner"), Avatar.valueOf(p.getProperty("avatar", "")),
@@ -63,6 +64,7 @@ public final class PreferenceStore {
         p.setProperty("motion", value.motion().name());
         p.setProperty("rounded", Boolean.toString(value.rounded()));
         p.setProperty("landscape", Boolean.toString(value.landscape()));
+        p.setProperty("liveScenery", Boolean.toString(value.liveScenery()));
         p.setProperty("density", value.density().name());
         p.setProperty("largeText", Boolean.toString(value.largeText()));
         p.setProperty("home", value.home().name());

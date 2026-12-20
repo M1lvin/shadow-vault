@@ -35,6 +35,17 @@ class PreferenceStoreTest {
         assertTrue(store.configured());
     }
 
+    @Test void previousProfileKeepsItsHomeAndLoadsWithLiveScenery() throws Exception {
+        Path file = profile.resolve("old-preferences");
+        var prefs = new PreferenceStore(file);
+        prefs.save(Preferences.DEFAULT);
+        Files.write(file, Files.readAllLines(file).stream().filter(line -> !line.startsWith("liveScenery=")).toList());
+        prefs.load();
+        assertTrue(prefs.configured());
+        assertEquals(Preferences.Home.ALL_ITEMS, prefs.current().home());
+        assertTrue(prefs.current().liveScenery());
+    }
+
     @Test void failedSaveDoesNotCommitOrLeaveATemporaryFile() throws Exception {
         var directory = Files.createDirectory(profile.resolve("unwritable"));
         var store = new PreferenceStore(directory);

@@ -13,6 +13,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.layout.*;
 import kg.ecla.shadowvault.model.Category;
 import kg.ecla.shadowvault.model.CategorySummary;
+import kg.ecla.shadowvault.model.CategoryStyle;
 import kg.ecla.shadowvault.security.Session;
 import kg.ecla.shadowvault.service.VaultService;
 
@@ -21,7 +22,7 @@ final class CategoriesController {
     @FXML private TableColumn<CategorySummary, CategorySummary> groupColumn;
     @FXML private TableColumn<CategorySummary, Integer> countColumn;
     @FXML private VBox categoryDetails;
-    @FXML private Label categoryCount, categoryStatus, groupName, groupDescription, loginCount, noteCount;
+    @FXML private Label categoryBadge, categoryCount, categoryStatus, groupName, groupDescription, loginCount, noteCount;
     @FXML private Button newCategory;
 
     private final VaultController vault;
@@ -93,6 +94,7 @@ final class CategoriesController {
         categoryDetails.setVisible(row != null);
         categoryDetails.setManaged(row != null);
         if (row == null) return;
+        ItemCells.categoryMark(categoryBadge, row.category(), vault.style(row.category()));
         groupName.setText(row.category().name());
         groupDescription.setText(row.description().isEmpty() ? "No description" : row.description());
         loginCount.setText(Integer.toString(row.total() - row.notes()));
@@ -121,7 +123,9 @@ final class CategoriesController {
 
     private final class CategoryForm {
         @FXML private VBox form;
-        @FXML private Label heading, message;
+        @FXML private Label heading, message, stylePreview;
+        @FXML private HBox toneChoices, iconChoices;
+        private CategoryStyle style;
         @FXML private TextField name;
         @FXML private TextArea description;
         @FXML private Button save, cancel;
@@ -137,6 +141,54 @@ final class CategoriesController {
                 name.setText(initial.category().name());
                 description.setText(initial.description());
             }
+            style = initial == null ? CategoryStyle.DEFAULT : vault.style(initial.category());
+            for (var symbol : CategoryStyle.Symbol.values()) {
+                var pick = option(iconChoices, "icon" + symbol, Appearance.label(symbol));
+                pick.setGraphic(Glyph.valueOf(symbol.name()).icon());
+                pick.setOnAction(_ -> {
+                    style = new CategoryStyle(style.tone(), symbol);
+                    updatePreview();
+                });
+            }
+            String[] colors = {"Auto", "Mint", "Blue", "Amber", "Violet", "Rose", "Sky"};
+            for (int i = 0; i < colors.length; i++) {
+                int tone = i;
+                var pick = option(toneChoices, "tone" + i, colors[i]);
+                pick.getStyleClass().add("tone-" + i);
+                pick.setOnAction(_ -> {
+                    style = new CategoryStyle(tone, style.symbol());
+                    updatePreview();
+                });
+            }
+            name.textProperty().addListener(_ -> updatePreview());
+            updatePreview();
+        }
+
+        private Button option(HBox row, String id, String caption) {
+            var button = new Button();
+            button.setId(id);
+            button.setAccessibleText(caption);
+            button.setTooltip(new Tooltip(caption));
+            button.getStyleClass().add("style-pick");
+            row.getChildren().add(button);
+            return button;
+        }
+
+        private void updatePreview() {
+            int sample = initial == null ? vault.nextCategoryId() : initial.category().id();
+            ItemCells.categoryMark(stylePreview, new Category(sample, name.getText().strip()), style);
+            for (var row : List.of(iconChoices, toneChoices)) {
+                for (var node : row.getChildren()) {
+                    var button = (Button) node;
+                    boolean chosen = button.getId().equals("icon" + style.symbol())
+                            || button.getId().equals("tone" + style.tone());
+                    button.getStyleClass().remove("chosen");
+                    if (chosen) button.getStyleClass().add("chosen");
+                    button.setAccessibleHelp(chosen ? "Selected" : "");
+                    if (row == toneChoices) button.setGraphic(chosen ? Glyph.CHECK.icon()
+                            : button.getId().equals("tone0") ? Glyph.AUTO.icon() : null);
+                }
+            }
         }
 
         @FXML private void cancel() { vault.dismiss(); }
@@ -150,7 +202,12 @@ final class CategoriesController {
             Category existing = initial == null ? null : initial.category();
             form.setDisable(true);
             save.setText("Saving…");
-            tasks.run(() -> service.saveCategory(session, existing, title, text), saved -> {
+            CategoryStyle appearance = style;
+            tasks.run(() -> {
+                var saved = service.saveCategory(session, existing, title, text);
+                vault.library().category(saved.id(), appearance);
+                return saved;
+            }, saved -> {
                 vault.clearModal();
                 vault.refreshCategories(saved);
             }, error -> {
@@ -191,6 +248,7 @@ final class CategoriesController {
             remove.setText("Deleting…");
             tasks.run(() -> {
                 service.deleteCategory(session, row.category());
+                vault.library().category(row.category().id(), null);
                 return Category.ALL;
             }, choice -> {
                 vault.removeCategoryPin(row.category());
@@ -214,8 +272,8 @@ final class CategoriesController {
         groupDescription.setText("");
     }
 
-    private static final class GroupCell extends TableCell<CategorySummary, CategorySummary> {
-        private final Region dot = new Region();
+    private final class GroupCell extends TableCell<CategorySummary, CategorySummary> {
+        private final Label mark = new Label();
         private final Label name = new Label(), description = new Label();
         private final HBox content;
 
@@ -225,7 +283,7 @@ final class CategoriesController {
             var text = new VBox(2, name, description);
             text.setAlignment(Pos.CENTER_LEFT);
             text.setMinWidth(0);
-            content = new HBox(12, dot, text);
+            content = new HBox(12, mark, text);
             content.setAlignment(Pos.CENTER_LEFT);
             content.maxWidthProperty().bind(widthProperty().subtract(28));
         }
@@ -236,7 +294,7 @@ final class CategoriesController {
                 setGraphic(null);
                 return;
             }
-            dot.getStyleClass().setAll("category-dot", "dot-" + row.category().id());
+            ItemCells.categoryMark(mark, row.category(), vault.style(row.category()));
             name.setText(row.category().name());
             description.setText(row.description().replace('\n', ' '));
             description.setManaged(!row.description().isEmpty());

@@ -2,6 +2,7 @@ package kg.ecla.shadowvault.controller;
 
 import java.util.Map;
 import javafx.css.PseudoClass;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Control;
 import javafx.scene.control.Label;
@@ -9,7 +10,6 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import kg.ecla.shadowvault.service.ValidationException;
 
@@ -57,10 +57,14 @@ final class Forms {
             Control field = fields.get(validation.field());
             field.pseudoClassStateChanged(INVALID, true);
             field.requestFocus();
-            // Keep the error next to the input. The title and category share a grid.
+            // A row may wrap a field with an icon or group several fields in a grid.
+            Node row = field;
+            while (row.getParent() != null && !(row.getParent() instanceof VBox)) row = row.getParent();
+            if (!(row.getParent() instanceof VBox column)) {
+                message.setText(validation.getMessage());
+                return;
+            }
             VBox original = (VBox) message.getParent();
-            var row = field.getParent() instanceof GridPane grid ? grid : field;
-            VBox column = (VBox) row.getParent();
             message.setUserData(new Position(original, original.getChildren().indexOf(message)));
             original.getChildren().remove(message);
             column.getChildren().add(column.getChildren().indexOf(row) + 1, message);

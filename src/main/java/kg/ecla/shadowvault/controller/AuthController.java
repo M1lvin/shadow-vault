@@ -4,9 +4,12 @@ import java.util.Arrays;
 import java.util.Map;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.animation.KeyValue;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
 import javafx.util.Duration;
 import kg.ecla.shadowvault.AppContext;
@@ -16,6 +19,7 @@ final class AuthController {
     @FXML private StackPane poster;
     @FXML private VBox form, confirmGroup;
     @FXML private Label heading, subtitle, message, hint;
+    @FXML private Label usernameMark, passwordMark, confirmationMark, capsWarning;
     @FXML private TextField username;
     @FXML private PasswordField password, confirmation;
     @FXML private Button submit;
@@ -25,6 +29,7 @@ final class AuthController {
     private final boolean registering;
     private final String newOwner;
     private final Timeline timer = new Timeline(new KeyFrame(Duration.millis(250), e -> tick()));
+    private Timeline shake;
     private long lockedUntil;
     private Map<String, Control> fields;
     private boolean busy;
@@ -40,10 +45,22 @@ final class AuthController {
 
     @FXML private void initialize() {
         fields = Map.of("username", username, "password", password, "confirmation", confirmation);
+        usernameMark.setGraphic(Glyph.PERSON.icon());
+        passwordMark.setGraphic(Glyph.KEY.icon());
+        confirmationMark.setGraphic(Glyph.SHIELD.icon());
+        submit.setGraphic(Glyph.NEXT.icon());
+        submit.setContentDisplay(ContentDisplay.RIGHT);
+        hint.setGraphic(Glyph.SHIELD.icon());
+        password.focusedProperty().addListener((_, _, _) -> updateCapsWarning());
+        confirmation.focusedProperty().addListener((_, _, _) -> updateCapsWarning());
+        form.addEventFilter(KeyEvent.KEY_RELEASED, event -> {
+            if (event.getCode() == KeyCode.CAPS) updateCapsWarning();
+        });
         var prefs = context.preferences.current();
         var art = new Landscape(Landscape.Size.POSTER, prefs.theme(), false);
         poster.getChildren().addFirst(art);
-        if (prefs.motion() == kg.ecla.shadowvault.model.Preferences.Motion.GLIDE) {
+        art.live(prefs);
+        if (prefs.liveScenery() && prefs.motion() == kg.ecla.shadowvault.model.Preferences.Motion.GLIDE) {
             Platform.runLater(art::shootingStar);
         }
         Appearance.enter(form, prefs.motion(), 0, 16);
@@ -66,6 +83,11 @@ final class AuthController {
             if (lockedUntil > 0) timer.play();
         }
         Platform.runLater(() -> (newOwner.isEmpty() ? username : password).requestFocus());
+    }
+
+    private void updateCapsWarning() {
+        capsWarning.setVisible((password.isFocused() || confirmation.isFocused())
+                && Platform.isKeyLocked(KeyCode.CAPS).orElse(false));
     }
 
     private void tick() {
@@ -120,6 +142,16 @@ final class AuthController {
                 } else {
                     message.setText("Invalid username or password");
                     password.requestFocus();
+                    if (context.preferences.current().motion() == kg.ecla.shadowvault.model.Preferences.Motion.GLIDE) {
+                        if (shake != null) shake.stop();
+                        var x = form.translateXProperty();
+                        shake = new Timeline(new KeyFrame(Duration.ZERO, new KeyValue(x, 0)),
+                                new KeyFrame(Duration.millis(55), new KeyValue(x, -5)),
+                                new KeyFrame(Duration.millis(120), new KeyValue(x, 4)),
+                                new KeyFrame(Duration.millis(170), new KeyValue(x, -2)),
+                                new KeyFrame(Duration.millis(220), new KeyValue(x, 0)));
+                        shake.play();
+                    }
                 }
             }, this::failed);
         }
@@ -131,6 +163,7 @@ final class AuthController {
     }
 
     void close() {
+        if (shake != null) shake.stop();
         timer.stop();
         tasks.detachAuthentication();
         if (username != null) username.setText("");

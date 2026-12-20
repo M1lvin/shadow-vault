@@ -1,7 +1,12 @@
 package kg.ecla.shadowvault.controller;
 
 import java.util.Random;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.animation.FadeTransition;
+import javafx.beans.value.ObservableValue;
+import javafx.stage.Stage;
+import kg.ecla.shadowvault.model.Preferences;
 import javafx.animation.ParallelTransition;
 import javafx.animation.TranslateTransition;
 import javafx.util.Duration;
@@ -17,6 +22,13 @@ final class Landscape extends Region {
     enum Size { POSTER, BANNER, SWATCH }
 
     private final Canvas canvas = new Canvas();
+    private final Canvas sky = new Canvas();
+    private final Timeline breeze = new Timeline(new KeyFrame(Duration.millis(65), _ -> drift()));
+    private final ObservableValue<Boolean> showing = sceneProperty()
+            .flatMap(javafx.scene.Scene::windowProperty)
+            .flatMap(w -> w instanceof Stage stage ? stage.showingProperty().and(stage.iconifiedProperty().not())
+                    : w.showingProperty()).orElse(false);
+    private boolean moving;
     private final Rectangle clip = new Rectangle();
     private final Size size;
     private Theme theme;
@@ -26,10 +38,80 @@ final class Landscape extends Region {
     Landscape(Size size, Theme theme, boolean rounded) {
         this.size = size;
         getChildren().add(canvas);
+        if (size != Size.SWATCH) {
+            sky.setManaged(false);
+            sky.setVisible(false);
+            getChildren().add(sky);
+            breeze.setCycleCount(Timeline.INDEFINITE);
+            showing.subscribe(_ -> syncMotion());
+            visibleProperty().addListener(_ -> syncMotion());
+        }
         setClip(clip);
         setMouseTransparent(true);
         setMinSize(0, 0);
         setTheme(theme, rounded);
+    }
+
+    void live(Preferences p) {
+        moving = p.liveScenery() && p.motion() == Preferences.Motion.GLIDE;
+        syncMotion();
+    }
+
+    private void syncMotion() {
+        boolean active = moving && showing.getValue() && isVisible();
+        sky.setVisible(active);
+        if (active) breeze.play();
+        else breeze.stop();
+    }
+
+    // Keep the terrain cached. Only transparent highlights move, at about 15 frames per second.
+    private void drift() {
+        if (getScene() == null || !sky.isVisible()) return;
+        for (var parent = getParent(); parent != null; parent = parent.getParent()) {
+            if (!parent.isVisible()) return;
+        }
+        double w = canvas.getWidth(), h = canvas.getHeight();
+        if (w <= 0 || h <= 0) return;
+        if (sky.getWidth() != w) sky.setWidth(w);
+        if (sky.getHeight() != h) sky.setHeight(h);
+        double time = System.nanoTime() / 1e9;
+        var g = sky.getGraphicsContext2D();
+        g.clearRect(0, 0, w, h);
+        int hour = java.time.LocalTime.now().getHour();
+        Color light = hour < 6 || hour >= 21 ? Color.web("#161940")
+                : hour < 9 || hour >= 17 ? Color.web("#FFAF69") : Color.web("#8FDEF7");
+        g.setGlobalAlpha(.13 + Math.sin(time * .17) * .018);
+        g.setFill(gradient(true, light, Color.TRANSPARENT));
+        g.fillRect(0, 0, w, .65 * h);
+        g.setFill(Color.WHITE);
+        boolean wide = size == Size.BANNER;
+        for (int i = 0; i < 24; i++) {
+            double x = w * ((wide ? .3 : .05) + (i * .618 % 1) * (wide ? .44 : .9));
+            double y = h * (.03 + (i * .377 % 1) * .19);
+            double glint = Math.pow((1 + Math.sin(time * 1.45 + i * 2.17)) / 2, 4);
+            g.setGlobalAlpha(.1 + glint * .72);
+            g.fillOval(x - 1, y - 1, 2, 2);
+            if (i % 3 == 1) {
+                g.fillRect(x - 3 * glint, y - .5, 6 * glint, 1);
+                g.fillRect(x - .5, y - 4 * glint, 1, 8 * glint);
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            double x = (time * (.006 + i * .001) + i * .39) % 1.4 - .2;
+            double y = .14 + i * .055;
+            g.setGlobalAlpha(.055);
+            g.setFill(new RadialGradient(0, 0, .5, .5, .5, true, CycleMethod.NO_CYCLE,
+                    new Stop(0, Color.WHITE), new Stop(1, Color.TRANSPARENT)));
+            g.fillOval((x - .13) * w, y * h, .26 * w, (wide ? .065 : .021) * h);
+        }
+        g.setFill(Color.WHITE);
+        for (int i = 0; i < 30; i++) {
+            double ripple = Math.sin(time * 1.65 + i * 2.3);
+            double x = (wide ? .52 : .54) + (i * .61 % 1 - .5) * .19 + .009 * ripple;
+            double y = .699 + (i * .43 % 1) * (wide ? .078 : .052);
+            g.setGlobalAlpha(.16 + .14 * ripple);
+            g.fillRect(w * x, h * y, w * (.021 + .012 * ripple), 1);
+        }
     }
 
     // A brief streak high in the sky, drawn independently of the static scene.
@@ -66,6 +148,19 @@ final class Landscape extends Region {
     private static LinearGradient gradient(boolean vertical, Color a, Color b) {
         return new LinearGradient(0, 0, vertical ? 0 : 1, vertical ? 1 : 0, true, CycleMethod.NO_CYCLE,
                 new Stop(0, a), new Stop(1, b));
+    }
+
+    private static void constellation(GraphicsContext g, double x, double y, double width) {
+        double[] xs = {x, x + width * .24, x + width * .45, x + width * .76, x + width};
+        double[] ys = {y, y - width * .16, y - width * .1, y - width * .25, y - width * .2};
+        g.strokePolyline(xs, ys, xs.length);
+        for (int i = 0; i < xs.length; i++) {
+            g.fillOval(xs[i] - 1.5, ys[i] - 1.5, 3, 3);
+            if (i == 1 || i == 4) {
+                g.fillRect(xs[i] - .5, ys[i] - 4, 1, 8);
+                g.fillRect(xs[i] - 4, ys[i] - .5, 8, 1);
+            }
+        }
     }
 
     @Override protected void layoutChildren() {
@@ -115,6 +210,10 @@ final class Landscape extends Region {
         for (double scale : new double[]{1.24, 1.67, 2.52}) {
             double a = radiusSun * scale;
             g.strokeOval(sunX - a, sunY - a, a * 2, a * 2);
+        }
+        if (size == Size.POSTER) {
+            constellation(g, w * .12, h * .24, w * .21);
+            constellation(g, w * .69, h * .12, w * .23);
         }
         g.fillOval(sunX - radiusSun, sunY - radiusSun, 2 * radiusSun, 2 * radiusSun);
         double shore = h * .69;

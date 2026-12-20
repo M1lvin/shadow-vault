@@ -1,54 +1,125 @@
 package kg.ecla.shadowvault.controller;
 
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.layout.Priority;
+import kg.ecla.shadowvault.model.CategoryStyle;
 import kg.ecla.shadowvault.model.Category;
 import kg.ecla.shadowvault.model.EntryType;
 import kg.ecla.shadowvault.model.Item;
-import javafx.scene.shape.SVGPath;
 
 final class ItemCells {
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH);
+
     private ItemCells() {}
 
     static String initial(String name) {
-        return name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT);
+        return name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
     }
 
-    static void configure(TableView<Item> table, TableColumn<Item, Item> name,
-                          TableColumn<Item, Category> category, TableColumn<Item, String> date) {
+    static void itemBadge(Label label, String title, boolean note) {
+        label.getStyleClass().setAll("label", "avatar", "item-mark",
+                "tone-" + (1 + Math.floorMod(title.hashCode(), 6)));
+        label.setText(note ? "" : initial(title));
+        label.setGraphic(note ? Glyph.PAPER.icon() : null);
+    }
+
+    static String tone(Category category) {
+        return "tone-" + (category.id() == null ? 0 : 1 + Math.floorMod(category.id() - 1, 6));
+    }
+
+    static void categoryMark(Label label, Category category, CategoryStyle style) {
+        var symbol = style.symbol() != CategoryStyle.Symbol.AUTO ? Glyph.valueOf(style.symbol().name())
+                : switch (category.name().toLowerCase(Locale.ROOT)) {
+            case "personal" -> Glyph.PERSON;
+            case "work" -> Glyph.WORK;
+            case "education" -> Glyph.STUDY;
+            default -> Glyph.FOLDER;
+        };
+        label.getStyleClass().setAll("label", "category-mark", tone(category, style));
+        label.setGraphic(symbol.icon());
+    }
+
+    private static String tone(Category category, CategoryStyle style) {
+        return style.tone() == 0 ? tone(category) : "tone-" + style.tone();
+    }
+
+    static void tag(Label label, Category category, CategoryStyle style) {
+        label.getStyleClass().setAll("label", "chip", "category-tag", tone(category, style));
+        if (label.getGraphic() == null) {
+            var dot = new Region();
+            dot.getStyleClass().add("tag-dot");
+            label.setGraphic(dot);
+        }
+        label.setText(category.name());
+    }
+
+    static void star(Button button, boolean selected) {
+        button.getStyleClass().setAll("button", "ghost", "star-button");
+        if (selected) button.getStyleClass().add("starred");
+        if (button.getGraphic() == null) button.setGraphic(Glyph.STAR.icon());
+        String action = selected ? "Remove from favorites" : "Add to favorites";
+        button.setAccessibleText(action);
+        button.setTooltip(new Tooltip(action));
+    }
+
+    static void configure(VaultController vault, TableView<Item> table, TableColumn<Item, Item> name,
+                          TableColumn<Item, Category> category, TableColumn<Item, Item> date) {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         name.setCellValueFactory(d -> new ReadOnlyObjectWrapper<>(d.getValue()));
-        name.setCellFactory(column -> new NameCell(true));
         category.setCellValueFactory(d -> new ReadOnlyObjectWrapper<>(d.getValue().category()));
-        category.setCellFactory(column -> new CategoryCell());
-        date.setCellValueFactory(d -> new ReadOnlyObjectWrapper<>(d.getValue().updated().toString()));
+        category.setCellFactory(column -> new CategoryCell(vault));
+        date.setCellValueFactory(d -> new ReadOnlyObjectWrapper<>(d.getValue()));
+        date.setCellFactory(_ -> new TableCell<>() {
+            private final Tooltip dates = new Tooltip();
+
+            @Override protected void updateItem(Item item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setTooltip(null);
+                    return;
+                }
+                setText(DATE.format(item.updated()));
+                dates.setText("Created  " + item.created() + "\nUpdated  " + item.updated());
+                setTooltip(dates);
+            }
+        });
     }
 
-    static void websites(TableColumn<Item, Item> name, boolean show) {
-        name.setCellFactory(column -> new NameCell(show));
+    static void websites(VaultController vault, TableColumn<Item, Item> name, boolean show) {
+        name.setCellFactory(column -> new NameCell(vault, show));
     }
 
     private static final class NameCell extends TableCell<Item, Item> {
         private final Label badge = new Label(), title = new Label(), url = new Label();
-        private final SVGPath paper = new SVGPath();
         private final HBox row;
-
         private final boolean showWebsites;
 
-        NameCell(boolean showWebsites) {
+        private final VaultController vault;
+        private final Button star = new Button();
+
+        NameCell(VaultController vault, boolean showWebsites) {
+            this.vault = vault;
             this.showWebsites = showWebsites;
-            badge.getStyleClass().add("avatar");
-            paper.setContent("M1 1 H11 L16 6 V19 H1 Z M10 1 V7 H16 M5 11 H12 M5 15 H10");
-            paper.getStyleClass().addAll("icon", "paper-icon");
+            star.setFocusTraversable(false);
+            star.setOnAction(_ -> {
+                if (getItem() != null) vault.toggleFavorite(getItem().id());
+            });
             title.getStyleClass().add("field-label");
             url.getStyleClass().addAll("small", "muted");
             VBox text = new VBox(1, title, url);
             text.setAlignment(Pos.CENTER_LEFT);
             text.setMinWidth(0);
-            row = new HBox(10, badge, text);
+            HBox.setHgrow(text, Priority.ALWAYS);
+            row = new HBox(10, badge, text, star);
+            row.setPrefWidth(Double.MAX_VALUE);
             row.setAlignment(Pos.CENTER_LEFT);
             row.maxWidthProperty().bind(widthProperty().subtract(24));
         }
@@ -63,9 +134,8 @@ final class ItemCells {
                 return;
             }
             boolean note = item.type() == EntryType.NOTE;
-            badge.setText(note ? "" : initial(item.title()));
-            badge.setGraphic(note ? paper : null);
-            badge.getStyleClass().setAll("label", "avatar", note ? "paper" : "login-badge");
+            itemBadge(badge, item.title(), note);
+            star(star, vault.favorite(item.id()));
             title.setText(item.title());
             url.setText(note ? "Secure note" : !showWebsites || item.website().isBlank() ? "Login" : item.website());
             setGraphic(row);
@@ -74,16 +144,26 @@ final class ItemCells {
 
     private static final class CategoryCell extends TableCell<Item, Category> {
         private final Label label = new Label();
+        private final HBox row = new HBox(label);
 
-        CategoryCell() {
-            label.getStyleClass().add("chip");
-            label.maxWidthProperty().bind(widthProperty().subtract(24));
+        private final VaultController vault;
+
+        CategoryCell(VaultController vault) {
+            this.vault = vault;
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.maxWidthProperty().bind(widthProperty().subtract(24));
+            label.setMinWidth(0);
         }
 
         @Override protected void updateItem(Category category, boolean empty) {
             super.updateItem(category, empty);
-            label.setText(empty ? "" : category.name());
-            setGraphic(empty ? null : label);
+            if (empty || category == null) {
+                label.setText("");
+                setGraphic(null);
+                return;
+            }
+            tag(label, category, vault.style(category));
+            setGraphic(row);
         }
     }
 }

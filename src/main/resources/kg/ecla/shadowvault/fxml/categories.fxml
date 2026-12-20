@@ -27,9 +27,7 @@
             <Label text="CATEGORY DETAILS" styleClass="eyebrow"/>
             <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" minHeight="0">
                 <VBox spacing="16" styleClass="details-body">
-                    <StackPane styleClass="folder-symbol">
-                        <SVGPath styleClass="icon" content="M1 2 H10 L14 6 H27 V23 H1 Z M1 10 H27"/>
-                    </StackPane>
+                    <Label fx:id="categoryBadge"/>
                     <Label fx:id="groupName" styleClass="subheading" wrapText="true" minHeight="-Infinity"/>
                     <Label fx:id="groupDescription" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
                     <HBox spacing="12">

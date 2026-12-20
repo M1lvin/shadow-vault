@@ -6,9 +6,12 @@ import java.util.Map;
 import java.util.function.Consumer;
 import javafx.animation.Animation;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import kg.ecla.shadowvault.model.Category;
 import kg.ecla.shadowvault.model.Preferences;
 import kg.ecla.shadowvault.model.Preferences.*;
 import kg.ecla.shadowvault.service.PasswordGenerator.Group;
@@ -20,13 +23,14 @@ final class PreferencesController {
     @FXML private StackPane setupHeader;
     @FXML private HBox stepProgress, settingsHeading, settingsTabs;
     @FXML private Label stepTitle, preferencesStep, preferencesStatus, presetLengthLabel, accentName;
-    @FXML private HBox themeChoices, swatches, avatars;
+    @FXML private HBox themeChoices, swatches, avatars, previewRow;
+    @FXML private Label previewBadge, previewAddress, previewTag, setupSummary;
     @FXML private ComboBox<Motion> motionStyle;
     @FXML private ComboBox<Density> density;
     @FXML private ComboBox<Home> startPage;
     @FXML private ComboBox<Sort> defaultSort;
     @FXML private ComboBox<Integer> idleTime, clipboardTime, revealTime;
-    @FXML private CheckBox rounded, landscape, largeText, previewDetails, showWebsites, showCounts, hideOwner,
+    @FXML private CheckBox rounded, landscape, liveScenery, largeText, previewDetails, showWebsites, showCounts, hideOwner,
             minimizeLock, presetUpper, presetLower, presetDigits, presetSymbols;
     @FXML private Slider presetLength;
     @FXML private Button resetPreferences, styleTab, workspaceTab, privacyTab, generatorTab, savePreferences, cancelPreferences,
@@ -73,7 +77,11 @@ final class PreferencesController {
             art.setPrefSize(143, 65);
             var tile = choice(themeChoices, value, () -> theme = value);
             tile.setContentDisplay(ContentDisplay.TOP);
-            tile.setGraphic(art);
+            var selected = new StackPane(Glyph.CHECK.icon());
+            selected.getStyleClass().add("tile-check");
+            StackPane.setAlignment(selected, Pos.TOP_RIGHT);
+            StackPane.setMargin(selected, new Insets(5));
+            tile.setGraphic(new StackPane(art, selected));
             tile.setText(Appearance.label(value));
             tile.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(tile, Priority.ALWAYS);
@@ -84,12 +92,17 @@ final class PreferencesController {
             tile.setText(avatarText(value, "A"));
         }
         presetLength.valueProperty().addListener((_, _, v) -> presetLengthLabel.setText(v.intValue() + ""));
+        ItemCells.itemBadge(previewBadge, "Design archive", false);
+        ItemCells.tag(previewTag, new Category(2, "Work"), kg.ecla.shadowvault.model.CategoryStyle.DEFAULT);
+        for (var box : List.of(rounded, largeText, landscape, liveScenery, previewDetails, showWebsites, showCounts,
+                minimizeLock, hideOwner)) box.getStyleClass().add("switch");
         fill(store.current());
+        if (firstRun) startPage.setValue(Home.DASHBOARD);
         page(0);
         boxes().values().forEach(box -> box.setOnAction(e -> {
             if (box.isSelected()) hint();
         }));
-        for (var box : List.of(rounded, largeText, landscape, hideOwner, showCounts, showWebsites)) {
+        for (var box : List.of(rounded, largeText, landscape, liveScenery, hideOwner, showCounts, showWebsites)) {
             box.setOnAction(e -> update());
         }
         density.setOnAction(e -> update());
@@ -108,13 +121,21 @@ final class PreferencesController {
         if (firstRun) cancelPreferences.setText("Set up later");
         banner = new Landscape(Landscape.Size.BANNER, theme, rounded.isSelected());
         setupHeader.getChildren().addFirst(banner);
-        for (int i = 0; i < pages.size(); i++) {
-            var bar = new Region();
-            bar.getStyleClass().add("step-bar");
-            bar.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(bar, Priority.ALWAYS);
-            stepProgress.getChildren().add(bar);
+        for (var tab : tabs) {
+            if (!stepProgress.getChildren().isEmpty()) {
+                var bar = new Region();
+                bar.getStyleClass().add("step-bar");
+                HBox.setHgrow(bar, Priority.ALWAYS);
+                stepProgress.getChildren().add(bar);
+            }
+            var step = new Label(tab.getText());
+            step.getStyleClass().add("step-label");
+            stepProgress.getChildren().add(step);
         }
+        previousStep.setGraphic(Glyph.BACK.icon());
+        savePreferences.setContentDisplay(ContentDisplay.RIGHT);
+        visible(setupSummary, true);
+        setupSummary.setGraphic(Glyph.SHIELD.icon());
         preferencesCard.getStyleClass().add("setup-card");
         preferencesCard.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         page(0);
@@ -165,6 +186,7 @@ final class PreferencesController {
         revealTime.setValue(p.revealSeconds());
         rounded.setSelected(p.rounded());
         landscape.setSelected(p.landscape());
+        liveScenery.setSelected(p.liveScenery());
         largeText.setSelected(p.largeText());
         previewDetails.setSelected(p.preview());
         showWebsites.setSelected(p.showWebsites());
@@ -191,7 +213,7 @@ final class PreferencesController {
             if (saving) return null;
             groups.addAll(store.current().groups());
         }
-        return new Preferences(theme, accent, motionStyle.getValue(), rounded.isSelected(), landscape.isSelected(),
+        return new Preferences(theme, accent, motionStyle.getValue(), rounded.isSelected(), landscape.isSelected(), liveScenery.isSelected(),
                 density.getValue(), largeText.isSelected(), startPage.getValue(), defaultSort.getValue(),
                 previewDetails.isSelected(), showWebsites.isSelected(), showCounts.isSelected(), hideOwner.isSelected(),
                 avatar, idleTime.getValue(), minimizeLock.isSelected(), clipboardTime.getValue(), revealTime.getValue(),
@@ -212,10 +234,14 @@ final class PreferencesController {
         }
         accentName.setText(Appearance.label(accent));
         previewMotion.setDisable(motionStyle.getValue() == Motion.OFF);
+        liveScenery.setDisable(motionStyle.getValue() != Motion.GLIDE);
         var value = draft(false);
+        previewRow.setPrefHeight(Appearance.rowHeight(value));
+        previewAddress.setText(value.showWebsites() ? "https://archive.example" : "Login");
         if (guided) {
             Appearance.apply(preferencesCard, value);
             banner.setTheme(value.theme(), value.rounded());
+            banner.live(value);
         } else {
             preview.accept(value);
         }
@@ -237,7 +263,21 @@ final class PreferencesController {
         if (guided) {
             stepTitle.setText(tabs.get(index).getText());
             preferencesStep.setText("Step " + (index + 1) + " of " + pages.size());
-            for (int i = 0; i < pages.size(); i++) highlight(stepProgress.getChildren().get(i), i <= index);
+            for (int i = 0; i < pages.size(); i++) {
+                var step = (Label) stepProgress.getChildren().get(i * 2);
+                var numberLabel = new Label();
+                numberLabel.getStyleClass().add("step-number");
+                if (i < index) numberLabel.setGraphic(Glyph.CHECK.icon());
+                else numberLabel.setText(Integer.toString(i + 1));
+                step.setGraphic(numberLabel);
+                highlight(step, i == index);
+                highlight(numberLabel, i <= index);
+                if (i > 0) highlight(stepProgress.getChildren().get(i * 2 - 1), i <= index);
+            }
+            boolean finish = index == pages.size() - 1;
+            savePreferences.setGraphic((finish ? Glyph.CHECK : Glyph.NEXT).icon());
+            if (finish) setupSummary.setText(Appearance.label(theme) + "   ·   " + Appearance.label(startPage.getValue())
+                    + "   ·   Lock after " + idleTime.getValue() + " min   ·   Hide after " + revealTime.getValue() + " sec");
         }
         boolean last = index == pages.size() - 1;
         savePreferences.setText(guided ? (last ? "Finish setup" : "Next") : "Save changes");

@@ -17,6 +17,8 @@ import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseDragEvent;
 import javafx.stage.Stage;
 import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.model.Category;
@@ -515,6 +517,23 @@ class FxScenarioIT {
         });
     }
 
+    private void dropCategory(String from, String onto, boolean allowed) throws Exception {
+        fx(() -> {
+            Button source = sidebarCategory(from);
+            Button target = sidebarCategory(onto);
+            assertNotNull(source.getOnDragDetected());
+            target.fireEvent(new MouseDragEvent(MouseDragEvent.MOUSE_DRAG_ENTERED, 1, 1, 1, 1,
+                    MouseButton.PRIMARY, 1, false, false, false, false, true, false, false,
+                    false, false, null, source));
+            assertEquals(allowed, target.getStyleClass().contains("drop-target"));
+            target.fireEvent(new MouseDragEvent(MouseDragEvent.MOUSE_DRAG_RELEASED, 1, 1, 1, 1,
+                    MouseButton.PRIMARY, 1, false, false, false, false, false, false, false,
+                    false, false, null, source));
+            assertFalse(target.getStyleClass().contains("drop-target"));
+            return null;
+        });
+    }
+
     private void toggle(String id) throws Exception {
         fx(() -> {
             ((CheckBox) node(id)).fire();
@@ -557,6 +576,185 @@ class FxScenarioIT {
             assertEquals(i == number - 1, fx(() -> node(id).isVisible() && node(id).isManaged()));
         }
         assertEquals(number != 1, fx(() -> node("previousStep").isVisible()));
+    }
+
+    @Test void dashboardFavoritesAndCategoryStyle() throws Exception {
+        setup(false);
+        for (int i = 0; i < 4; i++) press("savePreferences");
+        until("dashboard ready", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
+        assertEquals(Home.DASHBOARD, context.preferences.current().home());
+        snapshot("dashboard-empty");
+        press("dashNote");
+        type("title", "Trip checklist");
+        type("note", "A fictional itinerary.");
+        category("category", new Category(1, "Personal"));
+        press("save");
+        until("note on dashboard", () -> "Secure notes, 1".equals(node("noteCard").getAccessibleText()));
+        press("dashLogin");
+        type("title", "Design archive");
+        type("login", "demo@example.test");
+        type("password", "fictional value");
+        type("website", "https://archive.example");
+        category("category", new Category(2, "Work"));
+        press("save");
+        until("login on dashboard", () -> "Logins, 1".equals(node("loginCard").getAccessibleText()));
+        press("seeRecent");
+        waitForItems(2);
+        until("recent item", () -> node("detailStar") != null && label("title").equals("Design archive"));
+        press("detailStar");
+        until("login starred", () -> node("detailStar").getStyleClass().contains("starred"));
+        press("notes");
+        waitForNote("Trip checklist");
+        press("detailStar");
+        until("both starred", () -> node("detailStar").getStyleClass().contains("starred"));
+        press("showStars");
+        waitForItems(2);
+        assertEquals("Favorites", fx(() -> label("pageTitle")));
+        useCategoryOption("Work", "Move up");
+        until("reordered", () -> sidebarCategoryNames().getFirst().equals("Work"));
+        useCategoryOption("Work", "Pin to top");
+        dropCategory("Personal", "Work", false);
+        dropCategory("Education", "Personal", true);
+        until("reordered within group", () -> sidebarCategoryNames().equals(
+                java.util.List.of("Work", "Education", "Personal")));
+        useCategoryOption("Work", "Unpin");
+        useCategoryOption("Work", "Customize…");
+        until("customize", () -> node("iconCODE") != null);
+        press("iconCODE");
+        press("tone4");
+        snapshot("customize");
+        press("save");
+        waitForGroup("Work");
+        close();
+        open();
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        press("submit");
+        until("dashboard reopened", () -> node("starCard") != null
+                && "Favorites, 2".equals(node("starCard").getAccessibleText()) && label("checkedTotal").equals("1"));
+        assertEquals(java.util.List.of("Work", "Education", "Personal"), fx(this::sidebarCategoryNames));
+        var style = context.library.current().style(new Category(2, "Work"));
+        assertEquals(4, style.tone());
+        assertEquals("CODE", style.symbol().name());
+        fx(() -> { ((Button) node("favoriteTiles").lookup(".favorite-tile")).fire(); return null; });
+        until("favorite opened", () -> node("detailStar") != null);
+        press("detailStar");
+        until("star removed", () -> "Favorites, 1".equals(node("starCard").getAccessibleText()));
+        press("close");
+        press("starCard");
+        waitForItems(1);
+        press("dashboard");
+        until("loaded", () -> !node("dashLogin").isDisabled());
+        press("loginCard");
+        waitForItems(1);
+        assertEquals(EntryType.LOGIN, fx(() -> table().getItems().getFirst().type()));
+        press("dashboard");
+        until("loaded again", () -> !node("dashLogin").isDisabled());
+        press("openPreferences");
+        press("pickGLACIER");
+        toggle("liveScenery");
+        toggle("largeText");
+        press("privacyTab");
+        toggle("hideOwner");
+        press("workspaceTab");
+        toggle("showWebsites");
+        press("savePreferences");
+        until("preview applied", () -> node("preferencesCard") == null);
+        fx(() -> { stage.setWidth(1024); stage.setHeight(700); return null; });
+        assertFalse(context.preferences.current().liveScenery());
+        assertEquals("Personal vault", fx(() -> label("welcome")));
+        assertTrue(fx(() -> node("dashboardPage").lookupAll(".label").stream()
+                .noneMatch(n -> n instanceof Label l && l.getText() != null && l.getText().contains("archive.example"))));
+        snapshot("dashboard-compact");
+        key("dashNote", KeyCode.L, true);
+        until("dashboard locked", () -> node("submit") != null && node("dashboardPage") == null);
+    }
+
+    @Test void visualDetailsAndRevealCountdown() throws Exception {
+        setup(false);
+        assertEquals(62, fx(() -> ((javafx.scene.layout.Region) node("previewRow")).getPrefHeight()).intValue());
+        choose("density", Density.ROOMY);
+        assertEquals(76, fx(() -> ((javafx.scene.layout.Region) node("previewRow")).getPrefHeight()).intValue());
+        choose("density", Density.REGULAR);
+        press("savePreferences");
+        choose("startPage", Home.ALL_ITEMS);
+        press("savePreferences");
+        choose("revealTime", 5);
+        press("savePreferences");
+        assertTrue(fx(() -> label("setupSummary").contains("Hide after 5 sec")));
+        press("savePreferences");
+        until("workspace", () -> node("add") != null && !node("add").isDisabled());
+
+        var work = new Category(2, "Work");
+        var personal = new Category(1, "Personal");
+        var study = new Category(3, "Education");
+        press("addNote");
+        type("title", "Trip checklist");
+        type("note", "Hiking boots and a trail map.");
+        category("category", personal);
+        press("save");
+        waitForNote("Trip checklist");
+        assertTrue(fx(() -> ((Label) node("detailBadge")).getGraphic() != null));
+        record Example(String title, String host, Category group) {}
+        for (var example : java.util.List.of(
+                new Example("Alpine mail", "mail", personal),
+                new Example("Campus library", "library", study),
+                new Example("Studio board", "board", work),
+                new Example("Trail maps", "maps", personal),
+                new Example("Design archive", "archive", work))) {
+            press("add");
+            type("title", example.title());
+            type("website", "https://" + example.host() + ".example");
+            type("login", "demo@example.test");
+            type("password", example.group().equals(work) ? "fictional value" : "fictional " + example.host());
+            type("note", "Shared workspace for the design team.");
+            category("category", example.group());
+            press("save");
+            until("detail updated", () -> node("title") instanceof Label && label("title").equals(example.title()));
+            assertEquals(example.title().substring(0, 1), fx(() -> label("detailBadge")));
+            assertTrue(fx(() -> node("category").getStyleClass().contains(ItemCells.tone(example.group()))));
+        }
+        waitForItems(6);
+        press("detailStar");
+        until("first favorite", () -> node("detailStar").getStyleClass().contains("starred"));
+        fx(() -> { table().getSelectionModel().select(0); return null; });
+        until("mail selected", () -> node("detailStar") != null && label("title").equals("Alpine mail"));
+        press("detailStar");
+        until("second favorite", () -> node("detailStar").getStyleClass().contains("starred"));
+        press("dashboard");
+        until("counts", () -> node("checkedTotal") != null && label("checkedTotal").equals("5"));
+        until("notification hidden", () -> !node("toast").isVisible());
+        snapshot("dashboard");
+        press("seeRecent");
+        until("recent selection", () -> node("reveal") != null && label("title").equals("Design archive"));
+        snapshot("workspace");
+        // Wait for real FX pulses without taking a timeout screenshot while the password is visible.
+        var countedDown = new CountDownLatch(1);
+        var masked = new CountDownLatch(1);
+        fx(() -> {
+            var button = (Button) node("reveal");
+            button.textProperty().addListener((_, _, value) -> {
+                if (value.startsWith("Hide ") && !value.equals("Hide 5s")) countedDown.countDown();
+                if (value.equals("Show")) masked.countDown();
+            });
+            button.fire();
+            assertEquals("Hide 5s", button.getText());
+            return null;
+        });
+        assertTrue(countedDown.await(6, TimeUnit.SECONDS));
+        assertTrue(masked.await(10, TimeUnit.SECONDS));
+        assertTrue(fx(() -> label("password").equals("•".repeat(10))));
+        assertEquals("Show", fx(() -> ((Button) node("reveal")).getText()));
+        press("openGenerator");
+        press("length16");
+        assertEquals("16", fx(() -> ((TextField) node("generatorLength")).getText()));
+        press("generate");
+        until("masked result", () -> label("generated").equals("•".repeat(16)));
+        press("toggleGenerated");
+        assertTrue(fx(() -> ((Button) node("toggleGenerated")).getText().startsWith("Hide ")));
+        press("toggleGenerated");
+        assertTrue(fx(() -> label("generated").equals("•".repeat(16))));
+        assertEquals("Show", fx(() -> ((Button) node("toggleGenerated")).getText()));
     }
 
     @Test void setupPreviewSaveRestartAndReset() throws Exception {
@@ -690,7 +888,9 @@ class FxScenarioIT {
 
     @Test void completeSetupSortAndShortcuts() throws Exception {
         setup(false);
-        for (int i = 0; i < 4; i++) press("savePreferences");
+        press("savePreferences");
+        choose("startPage", Home.ALL_ITEMS);
+        for (int i = 0; i < 3; i++) press("savePreferences");
         until("defaults", () -> node("preferencesCard") == null && node("add") != null && !node("add").isDisabled());
         assertEquals(Preferences.DEFAULT, context.preferences.current());
         assertTrue(context.preferences.configured());
@@ -789,6 +989,7 @@ class FxScenarioIT {
         }
         setup(false);
         press("savePreferences");
+        choose("startPage", Home.ALL_ITEMS);
         press("savePreferences");
         toggle("minimizeLock");
         press("savePreferences");
@@ -852,6 +1053,7 @@ class FxScenarioIT {
         press("createBackup");
         until("backup saved", () -> label("backupStatus").equals("Backup saved."));
         assertTrue(Files.isRegularFile(snapshot));
+        assertNotNull(context.library.current().backup());
         press("closeBackup");
         until("open note again", () -> node("delete") != null);
         press("delete");
@@ -862,6 +1064,7 @@ class FxScenarioIT {
         press("chooseRestore");
         press("confirmRestore");
         until("restore rejected", () -> label("backupStatus").startsWith("Restore failed."));
+        assertNotNull(context.library.current().backup());
         source.set(snapshot);
         press("chooseRestore");
         key("cancelRestore", KeyCode.ESCAPE);
@@ -873,6 +1076,7 @@ class FxScenarioIT {
         snapshot("backup-restore");
         press("confirmRestore");
         until("sign in after restore", () -> node("submit") != null && node("table") == null);
+        assertNull(context.library.current().backup());
         signIn();
         waitForItems(1);
         waitForNote("Field notes");

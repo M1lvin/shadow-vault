@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.Group?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.*?>
+<ScrollPane xmlns:fx="http://javafx.com/fxml/1" fx:id="dashboardPage" fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" minWidth="0" minHeight="0">
+    <VBox spacing="16" styleClass="dashboard" minWidth="0">
+        <StackPane fx:id="horizon">
+            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="dash-header">
+                <VBox spacing="4" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label fx:id="today" styleClass="eyebrow"/>
+                    <Label fx:id="welcome" styleClass="heading"/>
+                </VBox>
+                <Button fx:id="dashNote" text="New note" minWidth="-Infinity"/>
+                <Button fx:id="dashLogin" text="New login" minWidth="-Infinity" styleClass="primary"/>
+            </HBox>
+        </StackPane>
+        <Label fx:id="dashStatus" styleClass="error" visible="false" managed="false" wrapText="true"/>
+        <HBox spacing="14">
+            <Button fx:id="loginCard" styleClass="metric,tone-1" HBox.hgrow="ALWAYS" maxWidth="Infinity" prefWidth="230"/>
+            <Button fx:id="noteCard" styleClass="metric,tone-4" HBox.hgrow="ALWAYS" maxWidth="Infinity" prefWidth="230"/>
+            <Button fx:id="starCard" styleClass="metric,tone-3" HBox.hgrow="ALWAYS" maxWidth="Infinity" prefWidth="230"/>
+        </HBox>
+        <GridPane hgap="16" VBox.vgrow="ALWAYS">
+            <rowConstraints><RowConstraints vgrow="ALWAYS"/></rowConstraints>
+            <columnConstraints>
+                <ColumnConstraints percentWidth="59" fillWidth="true"/>
+                <ColumnConstraints percentWidth="41" fillWidth="true"/>
+            </columnConstraints>
+            <VBox spacing="14" minWidth="0">
+                <VBox styleClass="panel,dash-panel" spacing="12">
+                    <HBox alignment="CENTER_LEFT">
+                        <Label fx:id="starHeading" text="Favorites" styleClass="dash-title"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="seeStars" text="View all" styleClass="link-button"/>
+                    </HBox>
+                    <HBox fx:id="favoriteTiles" spacing="10" alignment="CENTER_LEFT"/>
+                </VBox>
+                <VBox styleClass="panel,dash-panel" spacing="8" VBox.vgrow="ALWAYS">
+                    <HBox alignment="CENTER_LEFT">
+                        <Label fx:id="recentHeading" text="Recently updated" styleClass="dash-title"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="seeRecent" text="View all" styleClass="link-button"/>
+                    </HBox>
+                    <VBox fx:id="recentRows" spacing="1" alignment="CENTER_LEFT" VBox.vgrow="ALWAYS"/>
+                </VBox>
+            </VBox>
+            <VBox spacing="14" GridPane.columnIndex="1" minWidth="0">
+                <VBox styleClass="panel,dash-panel" spacing="14" VBox.vgrow="ALWAYS">
+                    <Label fx:id="auditHeading" text="Security Center" styleClass="dash-title"/>
+                    <HBox spacing="18" alignment="CENTER_LEFT" VBox.vgrow="ALWAYS">
+                        <StackPane styleClass="audit-ring">
+                            <Group>
+                                <Circle fx:id="auditTrack" radius="42" styleClass="ring-track"/>
+                                <Arc fx:id="auditArc" radiusX="42" radiusY="42" startAngle="90" type="OPEN" styleClass="ring-fill"/>
+                            </Group>
+                            <VBox alignment="CENTER" spacing="0">
+                                <Label fx:id="checkedTotal" text="…" styleClass="subheading"/>
+                                <Label text="checked" styleClass="muted,small"/>
+                            </VBox>
+                        </StackPane>
+                        <VBox spacing="9" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" minWidth="0">
+                            <Label fx:id="clearTotal" text="Checking…" styleClass="small"/>
+                            <Label fx:id="flaggedTotal" styleClass="small"/>
+                            <Label fx:id="reuseTotal" styleClass="muted,small"/>
+                        </VBox>
+                    </HBox>
+                    <Button fx:id="reviewSecurity" text="Open report" maxWidth="Infinity"/>
+                </VBox>
+                <VBox styleClass="panel,dash-panel" spacing="12">
+                    <Label fx:id="backupHeading" text="Vault backup" styleClass="dash-title"/>
+                    <Label fx:id="backupDate" styleClass="muted" wrapText="true"/>
+                    <Button fx:id="dashBackup" text="Backup &amp; Restore" maxWidth="Infinity"/>
+                </VBox>
+            </VBox>
+        </GridPane>
+    </VBox>
+</ScrollPane>

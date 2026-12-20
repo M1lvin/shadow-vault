@@ -22,16 +22,29 @@
             <VBox fx:id="form" spacing="16">
                 <VBox spacing="7">
                     <Label text="Username" styleClass="field-label"/>
-                    <TextField fx:id="username" promptText="Enter your username" accessibleText="Username"/>
+                    <StackPane alignment="CENTER_LEFT">
+                        <TextField fx:id="username" promptText="Enter your username" accessibleText="Username"/>
+                        <Label fx:id="usernameMark" mouseTransparent="true" styleClass="input-mark"/>
+                    </StackPane>
                 </VBox>
                 <VBox spacing="7">
-                    <Label text="Master password" styleClass="field-label"/>
-                    <PasswordField fx:id="password" accessibleText="Master password"/>
+                    <HBox alignment="CENTER_LEFT">
+                        <Label text="Master password" styleClass="field-label"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="capsWarning" text="Caps Lock is on" styleClass="small,error" visible="false"/>
+                    </HBox>
+                    <StackPane alignment="CENTER_LEFT">
+                        <PasswordField fx:id="password" accessibleText="Master password"/>
+                        <Label fx:id="passwordMark" mouseTransparent="true" styleClass="input-mark"/>
+                    </StackPane>
                 </VBox>
                 <VBox fx:id="confirmGroup" spacing="7">
                     <Label text="Confirm master password" styleClass="field-label"/>
-                    <PasswordField fx:id="confirmation" promptText="Re-enter your master password"
-                                   accessibleText="Confirm master password"/>
+                    <StackPane alignment="CENTER_LEFT">
+                        <PasswordField fx:id="confirmation" promptText="Re-enter your master password"
+                                       accessibleText="Confirm master password"/>
+                        <Label fx:id="confirmationMark" mouseTransparent="true" styleClass="input-mark"/>
+                    </StackPane>
                 </VBox>
                 <Button fx:id="submit" onAction="#submit" defaultButton="true" maxWidth="Infinity" styleClass="primary,auth-button"/>
             </VBox>

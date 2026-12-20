@@ -28,6 +28,10 @@ final class SecurityCenterController implements AutoCloseable {
     }
 
     @FXML private void initialize() {
+        checked.setGraphic(Glyph.SHIELD.icon());
+        attention.setGraphic(Glyph.ALERT.icon());
+        weak.setGraphic(Glyph.KEY.icon());
+        reused.setGraphic(Glyph.COPY.icon());
         findings.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         findingTitle.setCellValueFactory(row -> new ReadOnlyStringWrapper(row.getValue().title()));
         findingCategory.setCellValueFactory(row -> new ReadOnlyStringWrapper(row.getValue().category().name()));

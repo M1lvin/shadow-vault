@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" spacing="16" styleClass="dialog-card" maxWidth="570" maxHeight="-Infinity">
-    <Label text="Password Generator" styleClass="heading"/>
+<VBox xmlns:fx="http://javafx.com/fxml/1" spacing="16" styleClass="dialog-card" maxWidth="638" maxHeight="-Infinity">
+    <Label fx:id="generatorTitle" text="Password Generator" styleClass="heading"/>
     <HBox alignment="CENTER_LEFT" spacing="12">
         <Label text="Length (8–64)" styleClass="field-label"/>
         <TextField fx:id="generatorLength" text="20" prefWidth="80" accessibleText="Password length"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <HBox fx:id="quickLengths" spacing="5" alignment="CENTER_RIGHT"/>
     </HBox>
     <GridPane hgap="28" vgap="14">
         <CheckBox fx:id="upper" text="Uppercase (A–Z)" selected="true"/>
@@ -14,7 +16,7 @@
         <CheckBox fx:id="symbols" text="Symbols" selected="true" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
     </GridPane>
     <Label fx:id="generated" styleClass="generated-password" wrapText="true" maxWidth="Infinity" minHeight="64"/>
-    <HBox spacing="8">
+    <HBox spacing="8" styleClass="generator-actions">
         <Button fx:id="generate" text="Generate" onAction="#generate" styleClass="primary"/>
         <Button fx:id="toggleGenerated" text="Show" onAction="#toggle"/>
         <Button fx:id="copyGenerated" text="Copy" onAction="#copy"/>
