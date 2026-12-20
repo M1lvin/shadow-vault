@@ -22,6 +22,9 @@ import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.model.Category;
 import kg.ecla.shadowvault.model.EntryType;
 import kg.ecla.shadowvault.model.Item;
+import kg.ecla.shadowvault.model.Preferences;
+import kg.ecla.shadowvault.model.Preferences.*;
+import kg.ecla.shadowvault.service.PreferenceStore;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -60,7 +63,13 @@ class FxScenarioIT {
     }
 
     private void open(BackupController.FilePicker picker, boolean testTour) throws Exception {
+        open(picker, testTour, false);
+    }
+
+    private void open(BackupController.FilePicker picker, boolean testTour, boolean testSetup) throws Exception {
         Path vaultDirectory = Files.createDirectories(temp.resolve("vault"));
+        var preferences = vaultDirectory.resolve(".preferences-v1");
+        if (!testSetup && !Files.exists(preferences)) new PreferenceStore(preferences).save(Preferences.DEFAULT);
         if (!testTour) Files.writeString(vaultDirectory.resolve(".tour-v1-complete"), "");
         context = new AppContext(vaultDirectory.resolve("vault.db"), Clock.systemDefaultZone());
         fx(() -> {
@@ -136,7 +145,9 @@ class FxScenarioIT {
 
     private void snapshot(String name) throws Exception {
         // Wait for the scene transition and at least one layout pulse in this test thread.
-        TimeUnit.MILLISECONDS.sleep(300);
+        TimeUnit.MILLISECONDS.sleep(350);
+        for (int pulse = 0; pulse < 30 && fx(() -> stage.getScene().getRoot().getOpacity() < 1); pulse++)
+            TimeUnit.MILLISECONDS.sleep(50);
         BufferedImage image = fx(() -> {
             var frame = stage.getScene().snapshot(null);
             int w = (int) frame.getWidth(), h = (int) frame.getHeight();
@@ -495,6 +506,228 @@ class FxScenarioIT {
             action.fire();
             return null;
         });
+    }
+
+    private void toggle(String id) throws Exception {
+        fx(() -> {
+            ((CheckBox) node(id)).fire();
+            return null;
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> void choose(String id, T value) throws Exception {
+        fx(() -> {
+            ((ComboBox<T>) node(id)).setValue(value);
+            return null;
+        });
+    }
+
+    private void setup(boolean tour) throws Exception {
+        open(BackupController::chooseFile, tour, true);
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        type("confirmation", "temporary test phrase");
+        press("submit");
+        until("registered", () -> node("confirmGroup") != null && !node("confirmGroup").isVisible());
+        type("password", "temporary test phrase");
+        press("submit");
+        until("setup", () -> node("savePreferences") != null);
+    }
+
+    @Test void setupPreviewSaveRestartAndReset() throws Exception {
+        setup(true);
+        snapshot("personalize");
+        press("pickDUSK");
+        press("pickROSE");
+        press("previewMotion");
+        snapshot("dusk");
+        press("pickSOLSTICE");
+        press("pickAUTO");
+        snapshot("solstice");
+        press("pickGLACIER");
+        choose("motionStyle", Motion.OFF);
+        choose("density", Density.COMPACT);
+        toggle("largeText");
+        toggle("rounded");
+        assertTrue(fx(() -> node("shell").getStyleClass().contains("glacier")));
+        assertFalse(fx(() -> node("shell").getStyleClass().contains("animated")));
+        assertTrue(fx(() -> node("previewMotion").isDisabled()));
+        press("savePreferences");
+        assertEquals("Step 2 of 4", fx(() -> label("preferencesStep")));
+        press("previousStep");
+        press("workspaceTab");
+        press("pickSTAR");
+        choose("startPage", Home.SECURE_NOTES);
+        choose("defaultSort", Sort.REVERSE_TITLE);
+        toggle("previewDetails");
+        toggle("showCounts");
+        toggle("showWebsites");
+        snapshot("preferences-workspace");
+        press("savePreferences");
+        choose("revealTime", 5);
+        choose("clipboardTime", 15);
+        choose("idleTime", 2);
+        toggle("hideOwner");
+        toggle("minimizeLock");
+        snapshot("preferences-privacy");
+        press("savePreferences");
+        fx(() -> { ((Slider) node("presetLength")).setValue(28); return null; });
+        for (String id : java.util.List.of("presetUpper", "presetLower", "presetDigits", "presetSymbols")) toggle(id);
+        press("savePreferences");
+        assertTrue(fx(() -> label("preferencesStatus").startsWith("Select at least one")));
+        toggle("presetUpper");
+        toggle("presetDigits");
+        snapshot("preferences-generator");
+        press("savePreferences");
+        until("tour after setup", () -> node("tourNext") != null);
+        press("tourSkip");
+        until("notes home", () -> node("savePreferences") == null && !node("add").isDisabled());
+        assertEquals("Secure Notes", fx(() -> label("pageTitle")));
+        assertEquals("Private", fx(() -> label("owner")));
+        assertTrue(fx(() -> node("view").isVisible()));
+        var saved = context.preferences.current();
+        assertEquals(2, saved.lockMinutes());
+        assertEquals(15, saved.clipboardSeconds());
+        assertEquals(Theme.GLACIER, saved.theme());
+        assertEquals(Avatar.STAR, saved.avatar());
+        assertEquals(51, fx(() -> table().getFixedCellSize()).intValue());
+        assertFalse(Files.readString(temp.resolve("vault/.preferences-v1")).contains("Demo"));
+        close();
+        open(BackupController::chooseFile, true, true);
+        assertEquals(saved, context.preferences.current());
+        snapshot("glacier-login");
+        signIn();
+        assertNull(fx(() -> node("preferencesCard")));
+        assertNull(fx(() -> node("tourNext")));
+        assertEquals("Secure Notes", fx(() -> label("pageTitle")));
+        fx(() -> {
+            stage.setWidth(1024);
+            stage.setHeight(700);
+            return null;
+        });
+        snapshot("glacier");
+        key("search", KeyCode.COMMA, true);
+        snapshot("preferences-compact");
+        press("resetPreferences");
+        press("cancelPreferences");
+        assertEquals(saved, context.preferences.current());
+        assertTrue(fx(() -> node("shell").getStyleClass().contains("glacier")));
+        press("openGenerator");
+        assertEquals("28", fx(() -> ((TextField) node("generatorLength")).getText()));
+        assertFalse(fx(() -> ((CheckBox) node("symbols")).isSelected()));
+        snapshot("glacier-generator");
+        press("generate");
+        until("generated", () -> !node("toggleGenerated").isDisabled());
+        press("toggleGenerated");
+        until("hidden again", () -> label("generated").equals("•".repeat(24)));
+        press("openPreferences");
+        press("resetPreferences");
+        press("savePreferences");
+        until("reset applied", () -> node("preferencesCard") == null);
+        assertEquals(Preferences.DEFAULT, context.preferences.current());
+        key("generatorLength", KeyCode.L, true);
+        until("shortcut lock", () -> node("submit") != null);
+        assertNull(fx(() -> node("generated")));
+    }
+
+    @Test void skipSetupSortAndShortcuts() throws Exception {
+        setup(false);
+        press("pickDUSK");
+        press("cancelPreferences");
+        until("defaults", () -> node("preferencesCard") == null && !node("add").isDisabled());
+        assertEquals(Preferences.DEFAULT, context.preferences.current());
+        assertTrue(context.preferences.configured());
+        for (String title : java.util.List.of("Alpine", "Forest", "River")) {
+            key("search", KeyCode.N, true);
+            type("title", title);
+            type("login", "Demo");
+            type("password", "fictional value");
+            press("save");
+            until("new detail", () -> node("reveal") != null && label("title").equals(title));
+        }
+        choose("sortOrder", Sort.REVERSE_TITLE);
+        until("descending", () -> table().getItems().getFirst().title().equals("River"));
+        key("table", KeyCode.F, true);
+        assertTrue(fx(() -> stage.getScene().getFocusOwner() == node("search")));
+        type("search", "Forest");
+        waitForItems(1);
+        press("clearSearch");
+        waitForItems(3);
+        key("search", KeyCode.K, true);
+        until("quick actions", () -> node("actionSearch") != null);
+        snapshot("quick-actions");
+        type("actionSearch", "not-an-action");
+        assertTrue(fx(() -> ((ListView<?>) node("actionResults")).getItems().isEmpty()));
+        type("actionSearch", "generator");
+        key("actionSearch", KeyCode.ENTER);
+        until("generator command", () -> node("generatorLength") != null);
+        press("openActions");
+        key("actionSearch", KeyCode.ESCAPE);
+        until("return to generator", () -> node("actionSearch") == null && node("generatorLength") != null);
+        press("all");
+        waitForItems(3);
+        press("openPreferences");
+        press("pickSOLSTICE");
+        choose("motionStyle", Motion.FADE);
+        press("savePreferences");
+        until("theme applied", () -> node("preferencesCard") == null && node("reveal") != null);
+        snapshot("solstice-workspace");
+        press("openPreferences");
+        press("pickDUSK");
+        press("savePreferences");
+        until("dark theme", () -> node("preferencesCard") == null && node("reveal") != null);
+        snapshot("dusk-workspace");
+        press("openPreferences");
+        toggle("landscape");
+        press("savePreferences");
+        until("simple header", () -> !node("masthead").getStyleClass().contains("scenic")
+                && node("preferencesCard") == null);
+        snapshot("simple-header");
+    }
+
+    @Test void idleAndMinimizeRespectInputAndStopOnClose() throws Exception {
+        var now = new java.util.concurrent.atomic.AtomicLong();
+        var clock = new Clock() {
+            @Override public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+            @Override public Clock withZone(java.time.ZoneId zone) { throw new UnsupportedOperationException(); }
+            @Override public java.time.Instant instant() { return java.time.Instant.ofEpochMilli(now.get()); }
+        };
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var idle = new javafx.beans.property.ReadOnlyBooleanWrapper();
+        var allowed = new AtomicBoolean(false);
+        var root = fx(javafx.scene.layout.StackPane::new);
+        var guard = fx(() -> new SessionLock(clock, root, idle.getReadOnlyProperty(), Preferences.DEFAULT,
+                () -> { calls.incrementAndGet(); return allowed.get(); }));
+        try {
+            fx(() -> {
+                idle.set(true);
+                assertEquals(0, calls.get());
+                idle.set(false);
+                now.set(590_000);
+                root.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.A, false, false, false, false));
+                now.set(610_000);
+                root.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.A, false, false, false, false));
+                assertEquals(0, calls.get());
+                now.set(1_210_000);
+                root.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.A, false, false, false, false));
+                assertEquals(1, calls.get());
+                allowed.set(true);
+                return null;
+            });
+            for (int i = 0; i < 100 && calls.get() < 2; i++) TimeUnit.MILLISECONDS.sleep(50);
+            assertTrue(calls.get() >= 2);
+        } finally {
+            fx(() -> { guard.close(); return null; });
+        }
+        setup(false);
+        press("privacyTab");
+        toggle("minimizeLock");
+        press("generatorTab");
+        press("savePreferences");
+        until("minimize enabled", () -> node("preferencesCard") == null && !node("add").isDisabled());
+        fx(() -> { stage.setIconified(true); return null; });
+        until("locked on minimize", () -> node("submit") != null && node("table") == null);
     }
 
     @Test void firstSignInTourCanBeReopenedAfterCompletion() throws Exception {

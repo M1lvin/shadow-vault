@@ -13,7 +13,7 @@ import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.service.AuthService;
 
 final class AuthController {
-    @FXML private StackPane background;
+    @FXML private StackPane poster;
     @FXML private VBox form, confirmGroup;
     @FXML private Label heading, subtitle, message, hint;
     @FXML private TextField username;
@@ -40,7 +40,13 @@ final class AuthController {
 
     @FXML private void initialize() {
         fields = Map.of("username", username, "password", password, "confirmation", confirmation);
-        background.getChildren().addFirst(new Contours());
+        var prefs = context.preferences.current();
+        var art = new Landscape(Landscape.Size.POSTER, prefs.theme(), false);
+        poster.getChildren().addFirst(art);
+        if (prefs.motion() == kg.ecla.shadowvault.model.Preferences.Motion.GLIDE) {
+            Platform.runLater(art::shootingStar);
+        }
+        Appearance.enter(form, prefs.motion(), 0, 16);
         heading.setText(registering ? "Create your vault" : "Welcome back");
         subtitle.setText(registering ? "Set up your private vault on this device." : "Sign in to unlock your local vault.");
         confirmGroup.setManaged(registering);

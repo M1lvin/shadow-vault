@@ -2,7 +2,7 @@ package kg.ecla.shadowvault.controller;
 
 import java.io.IOException;
 import java.util.Objects;
-import javafx.animation.FadeTransition;
+import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -10,7 +10,6 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
-import javafx.util.Duration;
 import kg.ecla.shadowvault.App;
 import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.db.Database;
@@ -46,6 +45,19 @@ public final class Navigator implements AutoCloseable {
         stage.setHeight(Math.min(800, bounds.getHeight()));
         scene.getStylesheets().add(Objects.requireNonNull(App.class.getResource("css/vault.css")).toExternalForm());
         stage.setScene(scene);
+        try {
+            var mark = (javafx.scene.Group) FXMLLoader.load(App.class.getResource("icons/brand.fxml"));
+            var icon = new StackPane(mark);
+            icon.getStyleClass().add("app-icon");
+            icon.getStylesheets().addAll(scene.getStylesheets());
+            icon.resize(48, 48);
+            var snapshot = new javafx.scene.SnapshotParameters();
+            snapshot.setFill(javafx.scene.paint.Color.TRANSPARENT);
+            snapshot.setTransform(javafx.scene.transform.Transform.scale(2, 2));
+            stage.getIcons().add(icon.snapshot(snapshot, new javafx.scene.image.WritableImage(96, 96)));
+        } catch (IOException e) {
+            System.err.println("Window icon unavailable.");
+        }
         stage.show();
         var startup = new Tasks(context, () -> true);
         dispose = startup::close;
@@ -60,13 +72,15 @@ public final class Navigator implements AutoCloseable {
         show("auth", form);
     }
 
+    ReadOnlyBooleanProperty minimized() { return stage.iconifiedProperty(); }
+
     void unlock(Session session) {
         if (!context.auth.isCurrent(session)) return;
         dispose.run();
         var vault = new VaultController(context, this, session);
         dispose = vault::close;
         show("vault", vault);
-        if (context.auth.isCurrent(session) && context.needsTour()) vault.quickTour();
+        if (context.auth.isCurrent(session)) vault.welcome();
     }
 
     void logout() {
@@ -92,11 +106,16 @@ public final class Navigator implements AutoCloseable {
     private void show(String name, Object controller) {
         try {
             Parent root = load(name, controller);
+            var preferences = context.preferences.current();
+            Appearance.apply(root, preferences);
+            scene.setFill(javafx.scene.paint.Color.web(switch (preferences.theme()) {
+                case AURORA -> "#0B111B";
+                case DUSK -> "#13101C";
+                case GLACIER -> "#EFF4FC";
+                case SOLSTICE -> "#F8F3ED";
+            }));
             scene.setRoot(root);
-            var fade = new FadeTransition(Duration.millis(150), root);
-            fade.setFromValue(0.65);
-            fade.setToValue(1);
-            fade.play();
+            Appearance.enter(root, preferences.motion(), 0, 0);
         } catch (IOException | RuntimeException e) {
             fatal(e);
         }

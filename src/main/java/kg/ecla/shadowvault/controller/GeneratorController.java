@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import kg.ecla.shadowvault.model.Preferences;
 import kg.ecla.shadowvault.service.PasswordGenerator;
 import kg.ecla.shadowvault.service.PasswordGenerator.Group;
 
@@ -19,15 +20,38 @@ final class GeneratorController implements AutoCloseable {
     private final Runnable dismiss;
     private String password;
     private boolean shown;
+    private Preferences prefs;
+    private final javafx.animation.PauseTransition hide = new javafx.animation.PauseTransition();
 
-    GeneratorController(Tasks tasks, PasswordClipboard clipboard, Consumer<String> use, Runnable dismiss) {
+    GeneratorController(Tasks tasks, PasswordClipboard clipboard, Preferences prefs, Consumer<String> use, Runnable dismiss) {
+        this.prefs = prefs;
         this.tasks = tasks;
         this.clipboard = clipboard;
         this.use = use;
         this.dismiss = dismiss;
     }
 
+    void apply(Preferences next) {
+        if (prefs.length() != next.length() || !prefs.groups().equals(next.groups())) {
+            syncDefaults(next);
+        }
+        prefs = next;
+        hide.stop();
+        shown = false;
+        display();
+        hide.setDuration(javafx.util.Duration.seconds(next.revealSeconds()));
+    }
+
+    private void syncDefaults(Preferences value) {
+        generatorLength.setText(Integer.toString(value.length()));
+        Map.of(Group.UPPER, upper, Group.LOWER, lower, Group.DIGITS, digits, Group.SYMBOLS, symbols)
+                .forEach((group, box) -> box.setSelected(value.groups().contains(group)));
+    }
+
     @FXML private void initialize() {
+        syncDefaults(prefs);
+        hide.setDuration(javafx.util.Duration.seconds(prefs.revealSeconds()));
+        hide.setOnFinished(e -> { shown = false; display(); });
         useGenerated.setVisible(use != null);
         useGenerated.setManaged(use != null);
         closeGenerator.setVisible(use != null);
@@ -44,6 +68,7 @@ final class GeneratorController implements AutoCloseable {
     void focus() { generatorLength.requestFocus(); }
 
     @FXML private void generate() {
+        hide.stop();
         password = null;
         shown = false;
         display();
@@ -96,7 +121,12 @@ final class GeneratorController implements AutoCloseable {
         useGenerated.setDisable(!available);
     }
 
-    @FXML private void toggle() { shown = !shown; display(); }
+    @FXML private void toggle() {
+        shown = !shown;
+        if (shown) hide.playFromStart();
+        else hide.stop();
+        display();
+    }
 
     @FXML private void copy() {
         if (password != null) message(clipboard.copy(password), false);
@@ -113,6 +143,7 @@ final class GeneratorController implements AutoCloseable {
 
     @Override public void close() {
         tasks.close();
+        hide.stop();
         password = null;
         shown = false;
         if (generated != null) display();

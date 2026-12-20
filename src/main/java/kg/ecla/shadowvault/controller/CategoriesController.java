@@ -48,6 +48,8 @@ final class CategoriesController {
         display(null);
     }
 
+    boolean isLoading() { return categoryTable.isDisabled(); }
+
     void loading() {
         categoryStatus.setText("Loading categories…");
         categoryStatus.getStyleClass().remove("error");

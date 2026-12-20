@@ -1,0 +1,85 @@
+package kg.ecla.shadowvault.controller;
+
+import java.util.Locale;
+import javafx.animation.*;
+import javafx.scene.Node;
+import javafx.scene.control.ComboBox;
+import javafx.util.Duration;
+import javafx.util.StringConverter;
+import kg.ecla.shadowvault.model.Preferences;
+import kg.ecla.shadowvault.model.Preferences.*;
+
+final class Appearance {
+    private Appearance() {}
+
+    static String accent(Theme theme, Accent choice) {
+        boolean light = theme == Theme.GLACIER || theme == Theme.SOLSTICE;
+        return switch (choice) {
+            case AUTO -> accent(theme, switch (theme) {
+                case AURORA -> Accent.MINT;
+                case DUSK -> Accent.LILAC;
+                case GLACIER -> Accent.BLUE;
+                case SOLSTICE -> Accent.AMBER;
+            });
+            case MINT -> light ? "#007364" : "#68E2C2";
+            case BLUE -> light ? "#235AC6" : "#88B9FF";
+            case LILAC -> light ? "#7041BB" : "#C2A5FF";
+            case ROSE -> light ? "#B12860" : "#FF9CBF";
+            case AMBER -> light ? "#AE4719" : "#FFBE72";
+        };
+    }
+
+    static void apply(Node root, Preferences p) {
+        root.getStyleClass().removeAll("aurora", "dusk", "glacier", "solstice", "square", "large", "animated");
+        root.getStyleClass().add(p.theme().name().toLowerCase(Locale.ROOT));
+        if (!p.rounded()) root.getStyleClass().add("square");
+        if (p.largeText()) root.getStyleClass().add("large");
+        if (p.motion() != Motion.OFF) root.getStyleClass().add("animated");
+        root.setStyle("-sv-accent: " + accent(p.theme(), p.accent()) + ";");
+    }
+
+    static Animation enter(Node node, Motion motion, int dx, int dy) {
+        node.setTranslateX(0);
+        node.setTranslateY(0);
+        node.setOpacity(1);
+        if (motion == Motion.OFF) return null;
+        var duration = Duration.millis(motion == Motion.GLIDE ? 215 : 125);
+        var fade = new FadeTransition(duration, node);
+        fade.setFromValue(0.42);
+        fade.setToValue(1);
+        var animation = new ParallelTransition(fade);
+        if (motion == Motion.GLIDE) {
+            var slide = new TranslateTransition(duration, node);
+            slide.setFromX(dx);
+            slide.setFromY(dy);
+            slide.setToX(0);
+            slide.setToY(0);
+            slide.setInterpolator(Interpolator.EASE_OUT);
+            animation.getChildren().add(slide);
+        }
+        animation.play();
+        return animation;
+    }
+
+    static String label(Object value) {
+        return switch (value) {
+            case Sort.TITLE -> "Title A–Z";
+            case Sort.REVERSE_TITLE -> "Title Z–A";
+            case Sort.UPDATED -> "Last updated";
+            case Sort.CREATED -> "Newest first";
+            case Home.SECURE_NOTES -> "Secure Notes";
+            case Home.ALL_ITEMS -> "All items";
+            case Accent.AUTO -> "Theme color";
+            case Enum<?> item -> item.name().substring(0, 1) + item.name().substring(1).toLowerCase(Locale.ROOT);
+            default -> value.toString();
+        };
+    }
+
+    static <T> void options(ComboBox<T> box, T[] values, String suffix) {
+        box.getItems().setAll(java.util.List.of(values));
+        box.setConverter(new StringConverter<>() {
+            @Override public String toString(T v) { return v == null ? "" : label(v) + suffix; }
+            @Override public T fromString(String text) { throw new UnsupportedOperationException(); }
+        });
+    }
+}

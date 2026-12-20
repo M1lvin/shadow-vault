@@ -17,6 +17,7 @@ final class DetailsController {
     private final boolean inDialog;
     private EntryData data;
     private boolean shown;
+    private final javafx.animation.PauseTransition hide = new javafx.animation.PauseTransition();
 
     DetailsController(VaultController vault, UUID id, EntryData data, boolean inDialog) {
         this.vault = vault;
@@ -26,6 +27,8 @@ final class DetailsController {
     }
 
     @FXML private void initialize() {
+        hide.setDuration(javafx.util.Duration.seconds(vault.preferences().revealSeconds()));
+        hide.setOnFinished(e -> { if (shown && data != null) reveal(); });
         if (data instanceof NoteData) {
             credentials.setManaged(false);
             credentials.setVisible(false);
@@ -48,6 +51,8 @@ final class DetailsController {
 
     @FXML private void reveal() {
         shown = !shown;
+        if (shown) hide.playFromStart();
+        else hide.stop();
         password.setText(shown ? data.password() : "••••••••••");
         reveal.setText(shown ? "Hide" : "Show");
     }
@@ -55,6 +60,10 @@ final class DetailsController {
     @FXML private void dismiss() { vault.dismiss(); }
     @FXML private void edit() { vault.edit(id, data); }
     @FXML private void delete() { vault.confirmDelete(id, data instanceof NoteData); }
+    @FXML private void copyLogin() {
+        if (data != null && !data.login().isEmpty()) copyStatus.setText(vault.copyPassword(data.login()));
+    }
+
     @FXML private void copy() {
         if (data != null && !(data instanceof NoteData)) {
             copyStatus.setText(data.password().isEmpty() ? "This login has no password."
@@ -65,6 +74,7 @@ final class DetailsController {
     void focusClose() { close.requestFocus(); }
 
     void clear() {
+        hide.stop();
         data = null;
         password.setText("");
         login.setText("");

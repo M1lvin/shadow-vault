@@ -24,6 +24,7 @@ final class PasswordClipboard implements AutoCloseable {
     private final Port port;
     private final Scheduler scheduler;
     private Lease lease;
+    private int seconds = 20;
 
     PasswordClipboard(Port port, Scheduler scheduler) {
         this.port = port;
@@ -39,6 +40,8 @@ final class PasswordClipboard implements AutoCloseable {
         });
     }
 
+    void setTimeout(int seconds) { this.seconds = seconds; }
+
     String copy(String text) {
         var next = new Lease(text);
         try {
@@ -48,8 +51,8 @@ final class PasswordClipboard implements AutoCloseable {
         }
         if (lease != null) lease.release();
         lease = next;
-        next.cancel = scheduler.after(20, () -> expire(next));
-        return "Copied. Clears in 20 seconds if unchanged.";
+        next.cancel = scheduler.after(seconds, () -> expire(next));
+        return "Copied. Clears in " + seconds + " seconds if unchanged.";
     }
 
     private void expire(Lease expected) {

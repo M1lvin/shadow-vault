@@ -1,0 +1,190 @@
+package kg.ecla.shadowvault.controller;
+
+import java.util.Random;
+import javafx.animation.FadeTransition;
+import javafx.animation.ParallelTransition;
+import javafx.animation.TranslateTransition;
+import javafx.util.Duration;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.layout.Region;
+import javafx.scene.paint.*;
+import javafx.scene.shape.Rectangle;
+import kg.ecla.shadowvault.model.Preferences.Theme;
+
+/** A seeded skyline. The same drawing scales from theme swatches to the sign-in panel. */
+final class Landscape extends Region {
+    enum Size { POSTER, BANNER, SWATCH }
+
+    private final Canvas canvas = new Canvas();
+    private final Rectangle clip = new Rectangle();
+    private final Size size;
+    private Theme theme;
+    private boolean rounded;
+    private double lastWidth, lastHeight;
+
+    Landscape(Size size, Theme theme, boolean rounded) {
+        this.size = size;
+        getChildren().add(canvas);
+        setClip(clip);
+        setMouseTransparent(true);
+        setMinSize(0, 0);
+        setTheme(theme, rounded);
+    }
+
+    // A brief streak high in the sky, drawn independently of the static scene.
+    void shootingStar() {
+        if (getScene() == null || getWidth() < 100) return;
+        double width = getWidth();
+        var trail = new Rectangle(76, 1.8, gradient(false, Color.TRANSPARENT, Color.WHITE));
+        trail.setManaged(false);
+        trail.setOpacity(0);
+        trail.setRotate(17);
+        trail.relocate(width * .47, getHeight() * .11);
+        getChildren().add(trail);
+        var move = new TranslateTransition(Duration.millis(1100), trail);
+        move.setToX(width * .31);
+        move.setToY(width * .095);
+        var flash = new FadeTransition(Duration.millis(550), trail);
+        flash.setFromValue(0);
+        flash.setToValue(.9);
+        flash.setAutoReverse(true);
+        flash.setCycleCount(2);
+        var animation = new ParallelTransition(move, flash);
+        animation.setOnFinished(e -> getChildren().remove(trail));
+        animation.play();
+    }
+
+    void setTheme(Theme value, boolean soft) {
+        if (theme == value && soft == rounded) return;
+        lastWidth = 0;
+        theme = value;
+        rounded = soft;
+        requestLayout();
+    }
+
+    private static LinearGradient gradient(boolean vertical, Color a, Color b) {
+        return new LinearGradient(0, 0, vertical ? 0 : 1, vertical ? 1 : 0, true, CycleMethod.NO_CYCLE,
+                new Stop(0, a), new Stop(1, b));
+    }
+
+    @Override protected void layoutChildren() {
+        double w = getWidth(), h = getHeight();
+        if (w < 1 || h < 1 || (lastWidth == w && lastHeight == h)) return;
+        lastWidth = w;
+        lastHeight = h;
+        clip.setWidth(w);
+        clip.setHeight(h);
+        double radius = size == Size.POSTER ? 0 : size == Size.SWATCH ? 14 : rounded ? 32 : 8;
+        clip.setArcWidth(radius);
+        clip.setArcHeight(radius);
+        canvas.setWidth(w);
+        canvas.setHeight(h);
+        var g = canvas.getGraphicsContext2D();
+        var random = new Random(9172);
+        String[] palette = switch (theme) {
+            case AURORA -> new String[]{"#081A35", "#217884", "#A7F4D7", "#ECFFE1", "#347F86", "#185164", "#11364B", "#091E31"};
+            case DUSK -> new String[]{"#1E163E", "#765993", "#F69BA3", "#FFE4C7", "#9C6494", "#603E77", "#372753", "#191431"};
+            case GLACIER -> new String[]{"#224578", "#579BDD", "#D9F4FF", "#FFFFFF", "#8EBEE2", "#4278AE", "#254678", "#122443"};
+            case SOLSTICE -> new String[]{"#632E52", "#DD6254", "#FFCF79", "#FFF7D7", "#D86B47", "#A5453B", "#62293A", "#301A31"};
+        };
+        Color[] c = java.util.Arrays.stream(palette).map(Color::web).toArray(Color[]::new);
+        boolean banner = size == Size.BANNER;
+        double sunX = w * (banner ? 0.52 : 0.54), sunY = h * (banner ? 0.43 : 0.40);
+        double radiusSun = Math.min(w, h) * (banner ? 0.21 : 0.106);
+        g.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, c[0]), new Stop(0.31, c[1]), new Stop(0.57, c[2]), new Stop(1, c[7])));
+        g.fillRect(0, 0, w, h);
+        g.setFill(new RadialGradient(0, 0, sunX, sunY, radiusSun * 3.7, false, CycleMethod.NO_CYCLE,
+                new Stop(0, c[3].deriveColor(0, 1, 1, 0.62)), new Stop(1, Color.TRANSPARENT)));
+        g.fillRect(0, 0, w, h);
+        g.setFill(c[3]);
+        for (int i = 0; i < (size == Size.SWATCH ? 20 : 135); i++) {
+            double x = w * random.nextDouble(), y = h * random.nextDouble() * .41;
+            double d = random.nextDouble() * 1.8;
+            g.setGlobalAlpha(.25 + .65 * random.nextDouble());
+            g.fillOval(x, y, d, d);
+            if (i % 24 == 0) {
+                g.fillRect(x - 2, y, 5, 1);
+                g.fillRect(x, y - 2, 1, 5);
+            }
+        }
+        g.setGlobalAlpha(1);
+        g.setStroke(c[3].deriveColor(0, 1, 1, .23));
+        g.setLineWidth(.85);
+        for (double scale : new double[]{1.24, 1.67, 2.52}) {
+            double a = radiusSun * scale;
+            g.strokeOval(sunX - a, sunY - a, a * 2, a * 2);
+        }
+        g.fillOval(sunX - radiusSun, sunY - radiusSun, 2 * radiusSun, 2 * radiusSun);
+        double shore = h * .69;
+        // Each silhouette has a different angular profile and small, deterministic rock edges.
+        double[][] ridges = {
+                {.43, .30, .41, .48, .35, .51, .54, .46, .31, .39, .22, .34, .41},
+                {.35, .47, .36, .31, .46, .57, .56, .60, .51, .42, .46, .36, .22},
+                {.33, .45, .51, .48, .57, .59, .64, .66, .63, .57, .52, .42, .44}};
+        for (int layer = 0; layer < ridges.length; layer++) {
+            double[] ridge = ridges[layer];
+            g.setFill(gradient(true, c[layer + 4], c[layer + 4].interpolate(c[2], .24)));
+            g.beginPath();
+            g.moveTo(0, shore + 1);
+            for (int x = 0; x <= (int) w + 1; x += 2) {
+                double p = x / w * (ridge.length - 1);
+                int k = Math.min((int) p, ridge.length - 2);
+                double y = ridge[k] + (p - k) * (ridge[k + 1] - ridge[k]);
+                y += Math.sin(x * .117 + layer) * .009 + Math.sin(x * .043 - layer) * .014 + random.nextDouble() * .01;
+                g.lineTo(x, y * h);
+            }
+            g.lineTo(w, shore + 1);
+            g.closePath();
+            g.fill();
+        }
+        g.setFill(gradient(true, c[2], c[6]));
+        g.fillRect(0, shore, w, h - shore);
+        for (int i = 0; i < (size == Size.SWATCH ? 50 : 700); i++) {
+            double x = w * random.nextDouble(), y = random.nextDouble();
+            g.setFill(Math.abs(x - sunX) < radiusSun * (1.2 - y) ? c[3] : c[5]);
+            g.setGlobalAlpha(.12 + .33 * random.nextDouble());
+            g.fillRect(x, shore + y * (h - shore), random.nextDouble() * w * .07, 1);
+        }
+        g.setGlobalAlpha(1);
+        for (int side = 0; side < 2; side++) {
+            g.save();
+            if (side == 1) { g.translate(w, 0); g.scale(-1, 1); }
+            double width = w * (side == 0 ? .63 : .40);
+            g.setFill(c[7]);
+            g.beginPath();
+            g.moveTo(0, h);
+            for (double x = 0; x <= width; x += 2) g.lineTo(x, bank(x / width, h));
+            g.lineTo(width, h);
+            g.fill();
+            for (double x = 0; x < width * .90; x += 3 + random.nextDouble() * (banner ? 6 : 12)) {
+                double height = (1 - x / width) * (.035 + .145 * random.nextDouble()) * h;
+                pine(g, x, bank(x / width, h) + 2, height);
+            }
+            g.restore();
+        }
+        if (banner) {
+            g.setFill(new LinearGradient(0, 0, 1, 0, true, CycleMethod.NO_CYCLE, new Stop(0, c[7]),
+                    new Stop(.22, c[7].deriveColor(0, 1, 1, .91)), new Stop(.52, Color.TRANSPARENT),
+                    new Stop(.62, Color.TRANSPARENT), new Stop(1, c[7].deriveColor(0, 1, 1, .90))));
+            g.fillRect(0, 0, w, h);
+        } else if (size == Size.POSTER) {
+            g.setFill(gradient(true, Color.TRANSPARENT, c[7]));
+            g.fillRect(0, h * .60, w, h * .40);
+        }
+    }
+
+    private static double bank(double t, double h) {
+        return h * (.6 + .27 * t + Math.sin(t * 10) * .015 + Math.sin(t * 25) * .009);
+    }
+
+    private static void pine(GraphicsContext g, double x, double base, double height) {
+        g.fillRect(x - .011 * height, base - .85 * height, .022 * height, height * .86);
+        for (int i = 0; i < 5; i++) {
+            double y = base - height * (1 - i * .15), a = height * (.061 + i * .025);
+            g.fillPolygon(new double[]{x, x - a, x, x + a},
+                    new double[]{y, y + height * .32, y + height * .26, y + height * .32}, 4);
+        }
+    }
+}

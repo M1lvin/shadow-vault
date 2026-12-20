@@ -1,13 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<StackPane fx:id="background" styleClass="auth-bg" xmlns:fx="http://javafx.com/fxml/1">
-    <VBox alignment="CENTER" maxWidth="440" maxHeight="-Infinity" spacing="24">
-        <HBox alignment="CENTER" spacing="12">
-            <fx:include source="../icons/brand.fxml"/>
-            <Label text="SHADOW VAULT" styleClass="wordmark"/>
-        </HBox>
-        <VBox styleClass="auth-card" spacing="18">
+<HBox fx:id="background" styleClass="auth-bg" xmlns:fx="http://javafx.com/fxml/1">
+    <StackPane fx:id="poster" minWidth="0" HBox.hgrow="ALWAYS">
+        <VBox styleClass="poster-copy" alignment="TOP_LEFT" spacing="12">
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <fx:include source="../icons/brand.fxml"/>
+                <Label text="SHADOW VAULT" styleClass="wordmark"/>
+            </HBox>
+            <Region VBox.vgrow="ALWAYS"/>
+            <Label text="Your private space." styleClass="poster-title" wrapText="true"/>
+            <Label text="Logins and notes, encrypted on this device." styleClass="poster-subtitle" wrapText="true"/>
+        </VBox>
+    </StackPane>
+    <StackPane minWidth="488" prefWidth="548" maxWidth="548">
+        <VBox styleClass="auth-card" spacing="22" maxWidth="394" maxHeight="-Infinity">
             <VBox spacing="6">
                 <Label fx:id="heading" styleClass="heading"/>
                 <Label fx:id="subtitle" styleClass="muted"/>
@@ -29,7 +36,7 @@
                 <Button fx:id="submit" onAction="#submit" defaultButton="true" maxWidth="Infinity" styleClass="primary,auth-button"/>
             </VBox>
             <Label fx:id="message" styleClass="error" wrapText="true" minHeight="-Infinity"/>
+            <Label fx:id="hint" styleClass="muted,small" wrapText="true"/>
         </VBox>
-        <Label fx:id="hint" styleClass="muted,small" wrapText="true" textAlignment="CENTER"/>
-    </VBox>
-</StackPane>
+    </StackPane>
+</HBox>

@@ -54,3 +54,7 @@
 | Генератор 8–64, покрытие выбранных групп, перенос пароля только в черновик | PasswordGenerator, PasswordToolsTest, FxScenarioIT | Готово |
 | Локальная проверка LOGIN с объяснением причин и точным подсчётом повторов | PasswordAudit, VaultService.audit, EntryDao.visitLoginPasswords, VaultTest и FxScenarioIT | Готово |
 | Явное копирование с очисткой только своей актуальной операции | PasswordClipboard, PasswordClipboardTest | Готово |
+
+## Персонализация по запросу автора
+
+После входа мастер и Settings позволяют менять оформление, поведение списка, время блокировки, очистки и скрытия пароля, а также параметры генератора. В интерфейсе доступны быстрые действия Ctrl+K и выбор анимаций. Проверки выполняют FxScenarioIT, PasswordClipboardTest и PreferenceStoreTest. Схема SQLite и требования к входу остаются прежними.

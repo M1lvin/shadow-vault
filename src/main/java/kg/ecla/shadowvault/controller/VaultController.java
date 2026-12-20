@@ -1,6 +1,7 @@
 package kg.ecla.shadowvault.controller;
 
 import java.io.IOException;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -20,11 +21,19 @@ import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
 import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.model.*;
+import kg.ecla.shadowvault.model.Preferences.*;
 import kg.ecla.shadowvault.security.Session;
 
 final class VaultController {
     @FXML private StackPane shell, overlay, inspector, pages;
     @FXML private BorderPane workspace;
+    @FXML private StackPane masthead;
+    @FXML private Button openPreferences, quickTour, clearSearch;
+    @FXML private Label greeting, searchHint, lockStatus;
+    @FXML private ComboBox<Sort> sortOrder;
+    private SessionLock lock;
+    private Landscape banner;
+    private Preferences visual;
     @FXML private Label counter, avatar, owner, emptyTitle, emptyText, status, pageTitle;
     @FXML private Button add, addNote, emptyAction, view, all, notes, manage;
     @FXML private Button openGenerator, securityCenter, openBackup;
@@ -64,8 +73,26 @@ final class VaultController {
     }
 
     @FXML private void initialize() {
-        avatar.setText(ItemCells.initial(session.username()));
-        owner.setText(session.username());
+        visual = preferences();
+        banner = new Landscape(Landscape.Size.BANNER, visual.theme(), visual.rounded());
+        masthead.getChildren().addFirst(banner);
+        lock = new SessionLock(context.clock, shell, navigator.minimized(), visual, this::lockNow);
+        lock.onCountdown(seconds -> lockStatus.setText(seconds == 0 ? "Local vault" : "Lock in " + seconds + "s"));
+        shell.addEventFilter(KeyEvent.KEY_PRESSED, this::shortcut);
+        Appearance.options(sortOrder, Sort.values(), "");
+        sortOrder.setValue(visual.sort());
+        sortOrder.setOnAction(e -> {
+            if (!updating && !overlay.isVisible()) refresh(selectedId());
+        });
+        toolIcon(openGenerator, "M2 15 L12 5 L15 8 L5 18 Z M9 8 L12 11 M3 2 V6 M1 4 H5 M15 1 V3 M14 2 H16 M16 13 V17 M14 15 H18");
+        toolIcon(securityCenter, "M1 3 L9 0 L17 3 V9 Q16 15 9 19 Q2 15 1 9 Z M5 9 L8 12 L13 6");
+        toolIcon(openBackup, "M1 9 A8 8 0 1 1 3 14 M1 4 V9 H6 M9 5 V10 L12 12");
+        toolIcon(openPreferences, "M1 4 H5 M10 4 H18 M1 14 H10 M15 14 H18 M5 4 A2.5 2.5 0 1 1 10 4 A2.5 2.5 0 1 1 5 4 M10 14 A2.5 2.5 0 1 1 15 14 A2.5 2.5 0 1 1 10 14");
+        toolIcon(quickTour, "M1 10 A8 8 0 1 1 17 10 A8 8 0 1 1 1 10 M6 7 Q6 4 9 4 Q15 5 9 10 V11 M9 14 V15");
+        searchHint.visibleProperty().bind(search.textProperty().isEmpty().and(search.widthProperty().greaterThan(292)));
+        clearSearch.visibleProperty().bind(search.textProperty().isNotEmpty());
+        clearSearch.managedProperty().bind(clearSearch.visibleProperty());
+        searchHint.managedProperty().bind(searchHint.visibleProperty());
         add.setDisable(true);
         addNote.setDisable(true);
         navigation(new Listing(List.of(), List.of(), false), Category.ALL);
@@ -95,13 +122,181 @@ final class VaultController {
         filter.valueProperty().addListener((_, _, value) -> {
             if (!updating && value != null) refresh(null);
         });
+        shell.heightProperty().addListener((_, _, h) -> shell.pseudoClassStateChanged(
+                javafx.css.PseudoClass.getPseudoClass("short"), h.doubleValue() < 730));
         shell.widthProperty().addListener((_, _, width) -> resize(width.doubleValue()));
-        resize(0);
-        refresh(null);
+        applyPreferences(visual, visual.sort());
+        if (visual.home() == Home.SECURE_NOTES) showItems(true, Category.ALL);
+        else refresh(null);
+    }
+
+    private static void toolIcon(Button button, String path) {
+        var shape = new SVGPath();
+        shape.setContent(path);
+        shape.getStyleClass().add("icon");
+        var box = new StackPane(shape);
+        box.setMinWidth(18);
+        button.setGraphic(box);
+    }
+
+    Preferences preferences() { return context.preferences.current(); }
+
+    private UUID selectedId() { return selected() == null ? null : selected().id(); }
+
+    private void animatePage(Node page) {
+        Appearance.enter(page, preferences().motion(), 0, 9);
+    }
+
+    private static Listing sorted(Listing data, Sort sort) {
+        Comparator<Item> order = switch (sort) {
+            case TITLE -> Comparator.comparing(Item::title, String.CASE_INSENSITIVE_ORDER);
+            case REVERSE_TITLE -> Comparator.comparing(Item::title, String.CASE_INSENSITIVE_ORDER).reversed();
+            case UPDATED -> Comparator.comparing(Item::updated).reversed();
+            case CREATED -> Comparator.comparing(Item::created).reversed();
+            case CATEGORY -> Comparator.comparing(item -> item.category().name(), String.CASE_INSENSITIVE_ORDER);
+        };
+        return new Listing(data.items().stream().sorted(order).toList(), data.groups(), data.notesOnly());
+    }
+
+    void welcome() {
+        if (!context.preferences.configured()) settings();
+        else if (context.needsTour()) quickTour();
+    }
+
+    @FXML private void actions() {
+        if (writing || overlay.isVisible() || (categoryPage != null && categoryPage.isLoading())) return;
+        var commands = new ArrayList<ActionsController.Action>();
+        commands.add(action("Search items", "Ctrl+F", () -> {
+            if (!itemsPage.isVisible()) all();
+            search.requestFocus();
+            search.selectAll();
+        }));
+        if (itemsPage.isVisible() && !add.isDisabled()) {
+            commands.add(action(notesOnly ? "New note" : "New login", "Ctrl+N", this::add));
+            if (!notesOnly) commands.add(action("New note", "Ctrl+Shift+N", this::addNote));
+        }
+        commands.add(action("All items", "", this::all));
+        commands.add(action("Secure Notes", "", this::notes));
+        commands.add(action("Categories", "", this::manage));
+        commands.add(action("New category", "", this::addCategory));
+        commands.add(action("Password Generator", "", this::generator));
+        commands.add(action("Security Center", "", this::securityCenter));
+        commands.add(action("Backup & Restore", "", this::backup));
+        commands.add(action("Settings", "Ctrl+,", this::settings));
+        commands.add(action("Quick tour", "", this::quickTour));
+        commands.add(action("Lock vault", "Ctrl+L", lock::request));
+        var controller = new ActionsController(commands, this::dismiss);
+        try {
+            clearDetails();
+            modal(Navigator.load("actions", controller));
+            controller.focus();
+        } catch (IOException e) {
+            showError("Could not open quick actions.");
+        }
+    }
+
+    private ActionsController.Action action(String title, String shortcut, Runnable open) {
+        return new ActionsController.Action(title, shortcut, () -> {
+            dismiss();
+            open.run();
+        });
+    }
+
+    @FXML private void settings() {
+        if (writing || overlay.isVisible() || (categoryPage != null && categoryPage.isLoading())) return;
+        boolean setup = !context.preferences.configured();
+        var controller = new PreferencesController(context.preferences, tasks, this::preview, saved -> {
+            clearModal();
+            applyPreferences(preferences(), saved ? preferences().sort() : sortOrder.getValue());
+            if (saved && generatorPage != null) generatorPage.apply(preferences());
+            if (setup) {
+                showItems(preferences().home() == Home.SECURE_NOTES, Category.ALL);
+                if (context.needsTour()) quickTour();
+            } else if (categoryPage != null) refreshCategories(filter.getValue());
+            else if (!toolsOpen()) refresh(selectedId());
+            if (!overlay.isVisible()) openPreferences.requestFocus();
+        });
+        try {
+            var panel = Navigator.load("preferences", controller);
+            clearDetails();
+            modal(panel);
+            controller.focus();
+        } catch (IOException e) {
+            showError("Could not open settings.");
+        }
+    }
+
+    private void applyPreferences(Preferences p, Sort order) {
+        preview(p);
+        lock.apply(p);
+        clipboard.setTimeout(p.clipboardSeconds());
+        updating = true;
+        sortOrder.setValue(order);
+        updating = false;
+        resize(shell.getWidth());
+    }
+
+    private void preview(Preferences p) {
+        visual = p;
+        Appearance.apply(shell, p);
+        banner.setTheme(p.theme(), p.rounded());
+        visible(banner, p.landscape());
+        masthead.getStyleClass().remove("scenic");
+        if (p.landscape()) masthead.getStyleClass().add("scenic");
+        String name = session.username();
+        owner.setText(p.hideOwner() ? "Private" : name);
+        avatar.setText(PreferencesController.avatarText(p.avatar(), p.hideOwner() ? "◆" : ItemCells.initial(name)));
+        int hour = LocalTime.now(context.clock).getHour();
+        String hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+        greeting.setText(p.hideOwner() ? "Personal vault" : hello + ", " + name);
+        table.setFixedCellSize(switch (p.density()) {
+            case COMPACT -> p.largeText() ? 51 : 46;
+            case REGULAR -> 62;
+            case ROOMY -> 76;
+        });
+        ItemCells.websites(nameColumn, p.showWebsites());
+        shell.lookupAll(".nav-count").forEach(node -> visible(node, p.showCounts()));
+    }
+
+    @FXML private void clearSearch() {
+        search.clear();
+        search.requestFocus();
+    }
+
+    private boolean lockNow() {
+        if (backupDialog != null && backupDialog.busy()) return false;
+        if (context.auth.isCurrent(session)) logout();
+        return true;
+    }
+
+    private void shortcut(KeyEvent event) {
+        if (!event.isShortcutDown() || event.isAltDown() || !context.auth.isCurrent(session)) return;
+        if (event.getCode() == KeyCode.L) {
+            event.consume();
+            lock.request();
+            return;
+        }
+        if (writing || overlay.isVisible()) return;
+        switch (event.getCode()) {
+            case K -> actions();
+            case COMMA -> settings();
+            case F -> {
+                if (!itemsPage.isVisible()) showItems(false, Category.ALL);
+                search.requestFocus();
+                search.selectAll();
+            }
+            case N -> {
+                if (!itemsPage.isVisible() || add.isDisabled()) return;
+                if (event.isShiftDown()) addNote();
+                else add();
+            }
+            default -> { return; }
+        }
+        event.consume();
     }
 
     private void resize(double width) {
-        boolean compact = width < 1140;
+        boolean compact = width < 1140 || !preferences().preview();
         if (narrow == compact && width != 0) return;
         narrow = compact;
         visible(view, narrow);
@@ -126,6 +321,7 @@ final class VaultController {
         leaveCategories();
         leaveTools();
         notesOnly = onlyNotes;
+        animatePage(itemsPage);
         pageTitle.setText(notesOnly ? "Secure Notes" : "All items");
         add.setText(notesOnly ? "New note" : "New login");
         visible(addNote, !notesOnly);
@@ -162,6 +358,7 @@ final class VaultController {
                 // Keep the TableView in its scene so JavaFX preserves column sizing.
                 itemsPage.setVisible(false);
                 pages.getChildren().add(page);
+                animatePage(page);
             } catch (IOException e) {
                 showError("Could not open categories.");
                 return;
@@ -221,6 +418,7 @@ final class VaultController {
         nav.getStyleClass().add("active");
         itemsPage.setVisible(false);
         pages.getChildren().add(page);
+        animatePage(page);
         page.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
                 event.consume();
@@ -248,7 +446,7 @@ final class VaultController {
 
     @FXML private void generator() {
         if (generatorPage != null) return;
-        var controller = new GeneratorController(screenTasks(), clipboard, null, () -> {});
+        var controller = new GeneratorController(screenTasks(), clipboard, preferences(), null, () -> {});
         try {
             var panel = Navigator.load("generator", controller);
             var page = new StackPane(panel);
@@ -323,7 +521,7 @@ final class VaultController {
 
     void generateFor(EditorController source) {
         if (editor != source || editorGenerator != null || writing) return;
-        var controller = new GeneratorController(screenTasks(), clipboard, source::usePassword, this::returnToEditor);
+        var controller = new GeneratorController(screenTasks(), clipboard, preferences(), source::usePassword, this::returnToEditor);
         try {
             Node panel = Navigator.load("generator", controller);
             editorGenerator = controller;
@@ -359,7 +557,8 @@ final class VaultController {
         showError("");
         table.setDisable(true);
         boolean onlyNotes = notesOnly;
-        cancelList = tasks.run(() -> context.vault.list(session, query, choice, onlyNotes),
+        Sort sort = sortOrder.getValue();
+        cancelList = tasks.run(() -> sorted(context.vault.list(session, query, choice, onlyNotes), sort),
                 data -> populate(data, choice, preferred), e -> {
                     table.setDisable(false);
                     updating = true;
@@ -510,6 +709,8 @@ final class VaultController {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         var amount = new Label(Integer.toString(count));
         amount.getStyleClass().addAll("muted", "small");
+        visible(amount, visual.showCounts());
+        amount.getStyleClass().add("nav-count");
         var iconBox = new StackPane(symbol);
         iconBox.setMinWidth(16);
         var name = new Label(text);
@@ -517,7 +718,7 @@ final class VaultController {
         amount.setMinWidth(Region.USE_PREF_SIZE);
         var row = new HBox(8, iconBox, name, spacer, amount);
         row.setAlignment(Pos.CENTER_LEFT);
-        row.setPrefWidth(150);
+        row.setPrefWidth(180);
         row.maxWidthProperty().bind(button.widthProperty().subtract(24));
         button.setGraphic(row);
         button.setAccessibleText(text + ", " + count);
@@ -559,6 +760,7 @@ final class VaultController {
                 details.focusClose();
             } else {
                 inspector.getChildren().setAll(panel);
+                Appearance.enter(panel, preferences().motion(), 12, 0);
             }
         } catch (IOException e) {
             clearDetails();
@@ -668,6 +870,7 @@ final class VaultController {
         overlay.getChildren().setAll(node);
         node.addEventFilter(KeyEvent.KEY_PRESSED, VaultController::activateFocusedButton);
         visible(overlay, true);
+        Appearance.enter(node, preferences().motion(), 0, 14);
         Platform.runLater(() -> {
             Node title = node.lookup("#title");
             if (title instanceof TextField) title.requestFocus();
@@ -683,7 +886,7 @@ final class VaultController {
 
     @FXML void quickTour() {
         if (overlay.isVisible()) return;
-        var controller = new TourController(() -> {
+        var controller = new TourController(preferences().motion(), () -> {
             context.completeTour();
             dismiss();
         });
@@ -703,6 +906,10 @@ final class VaultController {
         clearModal();
         if (auditPage != null) {
             auditPage.focus();
+            return;
+        }
+        if (generatorPage != null) {
+            generatorPage.focus();
             return;
         }
         if (categoryPage != null) {
@@ -740,6 +947,7 @@ final class VaultController {
     void close() {
         updating = true;
         debounce.stop();
+        if (lock != null) lock.close();
         tasks.close();
         clipboard.close();
         if (overlay != null) clearModal();
@@ -752,5 +960,6 @@ final class VaultController {
         if (search != null) search.clear();
         if (owner != null) owner.setText("");
         if (avatar != null) avatar.setText("");
+        if (greeting != null) greeting.setText("");
     }
 }

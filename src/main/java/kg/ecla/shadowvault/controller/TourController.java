@@ -1,15 +1,12 @@
 package kg.ecla.shadowvault.controller;
 
 import java.util.List;
-import javafx.animation.FadeTransition;
-import javafx.animation.Interpolator;
-import javafx.animation.ParallelTransition;
-import javafx.animation.TranslateTransition;
+import javafx.animation.Animation;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
-import javafx.util.Duration;
+import kg.ecla.shadowvault.model.Preferences.Motion;
 
 final class TourController implements AutoCloseable {
     private record Step(String title, String body, String action) {}
@@ -19,8 +16,8 @@ final class TourController implements AutoCloseable {
                     "Save website logins and secure notes in your local vault.",
                     "All items  →  New login or New note"),
             new Step("Organize your vault",
-                    "Create a category from the sidebar. Edit or delete it in Categories. Deleting a category keeps its entries in Uncategorized.",
-                    "Filter by category  →  +"),
+                    "Use + to create a category. Right-click to pin, rename or delete it. Its items stay in Uncategorized.",
+                    "Categories  →  +"),
             new Step("Create and review passwords",
                     "Generate a password when you add a login. Review short and reused passwords in Security Center.",
                     "Generator  ·  Security Center"),
@@ -33,9 +30,13 @@ final class TourController implements AutoCloseable {
     @FXML private Button tourNext, tourBack;
     private final Runnable onFinish;
     private int step;
-    private ParallelTransition transition;
+    private Animation transition;
+    private final Motion motion;
 
-    TourController(Runnable onFinish) { this.onFinish = onFinish; }
+    TourController(Motion motion, Runnable onFinish) {
+        this.motion = motion;
+        this.onFinish = onFinish;
+    }
 
     @FXML private void initialize() { render(1); }
 
@@ -67,16 +68,7 @@ final class TourController implements AutoCloseable {
         tourAction.setText(current.action());
         tourBack.setDisable(step == 0);
         tourNext.setText(step == STEPS.size() - 1 ? "Done" : "Next");
-        var duration = Duration.millis(180);
-        var fade = new FadeTransition(duration, tourContent);
-        fade.setFromValue(0.25);
-        fade.setToValue(1);
-        var slide = new TranslateTransition(duration, tourContent);
-        slide.setFromX(direction * 12);
-        slide.setToX(0);
-        slide.setInterpolator(Interpolator.EASE_OUT);
-        transition = new ParallelTransition(fade, slide);
-        transition.play();
+        transition = Appearance.enter(tourContent, motion, direction * 14, 0);
     }
 
     @Override public void close() {

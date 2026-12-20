@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.SVGPath?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="dialog-card" spacing="14" maxWidth="540" maxHeight="-Infinity">
+    <HBox alignment="CENTER_LEFT" spacing="10">
+        <Label text="Quick actions" styleClass="subheading"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="closeActions" text="Esc" onAction="#close" styleClass="ghost" cancelButton="true" accessibleText="Close quick actions"/>
+    </HBox>
+    <StackPane alignment="CENTER_LEFT">
+        <TextField fx:id="actionSearch" promptText="Find an action or page" accessibleText="Find an action or page" styleClass="search"/>
+        <StackPane mouseTransparent="true" maxWidth="44">
+            <SVGPath styleClass="icon,search-icon" content="M12 12 L17 17 M14 7 A7 7 0 1 1 0 7 A7 7 0 1 1 14 7"/>
+        </StackPane>
+    </StackPane>
+    <ListView fx:id="actionResults" accessibleText="Quick actions" styleClass="actions" fixedCellSize="42" prefHeight="298">
+        <placeholder><Label text="No actions found" styleClass="muted"/></placeholder>
+    </ListView>
+    <Label text="↑ ↓  Navigate          Enter  Open          Esc  Close" styleClass="muted,small"/>
+</VBox>

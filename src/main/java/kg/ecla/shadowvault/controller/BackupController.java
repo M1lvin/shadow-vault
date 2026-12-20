@@ -30,7 +30,7 @@ final class BackupController implements AutoCloseable {
     private final Consumer<AuthService.Status> restored;
     private final Consumer<BackupDao.RecoveryRequired> recoveryRequired;
     private Path selected;
-    private boolean busy;
+    private boolean busy, choosing;
 
     BackupController(Tasks tasks, BackupService service, Session session, FilePicker picker, Runnable dismiss,
                      Consumer<AuthService.Status> restored, Consumer<BackupDao.RecoveryRequired> recoveryRequired) {
@@ -52,6 +52,8 @@ final class BackupController implements AutoCloseable {
         var file = saving ? chooser.showSaveDialog(owner) : chooser.showOpenDialog(owner);
         return file == null ? null : file.toPath();
     }
+
+    boolean busy() { return busy || choosing; }
 
     void focus() { createBackup.requestFocus(); }
 
@@ -84,10 +86,13 @@ final class BackupController implements AutoCloseable {
 
     private Path choose(boolean saving) {
         try {
+            choosing = true;
             return picker.choose(backupStatus.getScene().getWindow(), saving);
         } catch (RuntimeException e) {
             status("Could not open the file picker.", true);
             return null;
+        } finally {
+            choosing = false;
         }
     }
 

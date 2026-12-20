@@ -21,10 +21,14 @@ final class ItemCells {
                           TableColumn<Item, Category> category, TableColumn<Item, String> date) {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         name.setCellValueFactory(d -> new ReadOnlyObjectWrapper<>(d.getValue()));
-        name.setCellFactory(column -> new NameCell());
+        name.setCellFactory(column -> new NameCell(true));
         category.setCellValueFactory(d -> new ReadOnlyObjectWrapper<>(d.getValue().category()));
         category.setCellFactory(column -> new CategoryCell());
         date.setCellValueFactory(d -> new ReadOnlyObjectWrapper<>(d.getValue().updated().toString()));
+    }
+
+    static void websites(TableColumn<Item, Item> name, boolean show) {
+        name.setCellFactory(column -> new NameCell(show));
     }
 
     private static final class NameCell extends TableCell<Item, Item> {
@@ -32,7 +36,10 @@ final class ItemCells {
         private final SVGPath paper = new SVGPath();
         private final HBox row;
 
-        NameCell() {
+        private final boolean showWebsites;
+
+        NameCell(boolean showWebsites) {
+            this.showWebsites = showWebsites;
             badge.getStyleClass().add("avatar");
             paper.setContent("M1 1 H11 L16 6 V19 H1 Z M10 1 V7 H16 M5 11 H12 M5 15 H10");
             paper.getStyleClass().addAll("icon", "paper-icon");
@@ -60,7 +67,7 @@ final class ItemCells {
             badge.setGraphic(note ? paper : null);
             badge.getStyleClass().setAll("label", "avatar", note ? "paper" : "login-badge");
             title.setText(item.title());
-            url.setText(note ? "Secure note" : item.website().isBlank() ? "Login" : "Login  ·  " + item.website());
+            url.setText(note ? "Secure note" : !showWebsites || item.website().isBlank() ? "Login" : item.website());
             setGraphic(row);
         }
     }

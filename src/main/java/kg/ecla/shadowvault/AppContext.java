@@ -16,6 +16,7 @@ import kg.ecla.shadowvault.db.EntryDao;
 import kg.ecla.shadowvault.db.UserDao;
 import kg.ecla.shadowvault.security.PasswordHasher;
 import kg.ecla.shadowvault.service.AuthService;
+import kg.ecla.shadowvault.service.PreferenceStore;
 import kg.ecla.shadowvault.service.BackupService;
 import kg.ecla.shadowvault.service.VaultService;
 
@@ -30,12 +31,14 @@ public final class AppContext implements AutoCloseable {
     public final VaultService vault;
     public final BackupService backup;
     public final SidebarPins sidebarPins;
+    public final PreferenceStore preferences;
 
     public AppContext(Path path, Clock clock) {
         this.clock = clock;
         db = new Database(path);
         tourMarker = path.resolveSibling(".tour-v1-complete");
         sidebarPins = new SidebarPins(path.toAbsolutePath().resolveSibling(".shadow-vault-sidebar-pins"), worker);
+        preferences = new PreferenceStore(path.toAbsolutePath().resolveSibling(".preferences-v1"));
         auth = new AuthService(db, new UserDao(), new PasswordHasher(), clock);
         vault = new VaultService(db, new EntryDao(), new CategoryDao(), auth, clock);
         backup = new BackupService(new BackupDao(db), auth);
@@ -45,6 +48,7 @@ public final class AppContext implements AutoCloseable {
         db.open();
         tourComplete = Files.isRegularFile(tourMarker);
         sidebarPins.load();
+        preferences.load();
         return auth.status();
     }
 

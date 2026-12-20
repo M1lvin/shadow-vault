@@ -23,7 +23,11 @@
                     <Label fx:id="website" wrapText="true" minHeight="-Infinity"/>
                 </VBox>
                 <VBox spacing="5">
-                    <Label text="Login" styleClass="muted"/>
+                    <HBox alignment="CENTER_LEFT">
+                        <Label text="Login" styleClass="muted"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="copyLogin" text="Copy" styleClass="link-button" onAction="#copyLogin"/>
+                    </HBox>
                     <Label fx:id="login" wrapText="true" minHeight="-Infinity"/>
                 </VBox>
                 <VBox spacing="5">

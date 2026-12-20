@@ -15,6 +15,19 @@ class PasswordClipboardTest {
         return () -> timer.cancelled = true;
     });
 
+    @Test void selectedDurationIsUsedByTheNextCopy() {
+        var delay = new java.util.concurrent.atomic.AtomicInteger();
+        var configurable = new PasswordClipboard(port, (seconds, work) -> {
+            delay.set(seconds);
+            return () -> {};
+        });
+        configurable.setTimeout(15);
+        assertTrue(configurable.copy("demo").contains("15 seconds"));
+        assertEquals(15, delay.get());
+        configurable.close();
+        assertNull(port.text);
+    }
+
     @Test void unchangedCopyExpiresAndExternalClipboardSurvives() {
         assertTrue(clipboard.copy("fixture").startsWith("Copied."));
         timers.getFirst().fire.run();
