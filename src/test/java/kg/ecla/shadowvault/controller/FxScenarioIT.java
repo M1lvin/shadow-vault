@@ -280,9 +280,8 @@ class FxScenarioIT {
         press("submit");
         until("sign in", () -> node("confirmGroup") != null && !node("confirmGroup").isVisible());
         signIn();
-        press("manage");
-        waitForGroup("Personal");
-        press("newCategory");
+        press("addCategory");
+        until("new category form from the sidebar", () -> node("name") instanceof TextField);
         type("name", " Work ");
         press("save");
         until("duplicate category", () -> label("message").contains("already exists"));
@@ -292,6 +291,8 @@ class FxScenarioIT {
         assertTrue(fx(() -> stage.getScene().getFocusOwner() == node("cancel")));
         key("save", KeyCode.ENTER);
         waitForGroup("Fieldwork");
+        assertTrue(fx(() -> node("categories").lookupAll(".button").stream()
+                .anyMatch(button -> button.getAccessibleText().startsWith("Fieldwork,"))));
         press("editCategory");
         type("name", "Discarded change");
         key("name", KeyCode.ESCAPE);

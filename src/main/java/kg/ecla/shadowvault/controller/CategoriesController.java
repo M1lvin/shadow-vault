@@ -99,7 +99,7 @@ final class CategoriesController {
 
     @FXML private void back() { vault.back(); }
     @FXML private void view() { vault.showItems(false, selected().category()); }
-    @FXML private void create() { openEditor(null); }
+    @FXML void create() { openEditor(null); }
     @FXML private void edit() { openEditor(selected()); }
 
     private void openEditor(CategorySummary row) {

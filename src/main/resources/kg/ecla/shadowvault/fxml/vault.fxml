@@ -17,7 +17,14 @@
                 <Button fx:id="openGenerator" styleClass="nav" onAction="#generator" text="Generator" maxWidth="Infinity"/>
                 <Button fx:id="securityCenter" styleClass="nav" onAction="#securityCenter" text="Security Center" maxWidth="Infinity"/>
                 <Button fx:id="openBackup" styleClass="nav" onAction="#backup" text="Backup &amp; Restore" maxWidth="Infinity"/>
-                <Label styleClass="section-label" text="FILTER BY CATEGORY"/>
+                <HBox alignment="CENTER_LEFT" styleClass="category-filter-heading">
+                    <Label styleClass="section-label" text="FILTER BY CATEGORY"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="addCategory" styleClass="ghost" onAction="#addCategory" accessibleText="New category">
+                        <graphic><SVGPath styleClass="icon" content="M0 6 H12 M6 0 V12"/></graphic>
+                        <tooltip><Tooltip text="New category"/></tooltip>
+                    </Button>
+                </HBox>
                 <ScrollPane fitToWidth="true" hbarPolicy="NEVER" minHeight="0" VBox.vgrow="ALWAYS" styleClass="nav-scroll">
                     <VBox fx:id="categories" spacing="2"/>
                 </ScrollPane>

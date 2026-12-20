@@ -147,6 +147,7 @@
 .brand { -fx-padding: 0 0 12 5; }
 .brand-name { -fx-font-size: 16px; -fx-font-weight: bold; }
 .section-label { -fx-padding: 12 12 0 12; }
+.category-filter-heading .section-label { -fx-padding: 0 0 0 12; }
 .button.nav {
     -fx-padding: 0 10;
     -fx-font-weight: normal;

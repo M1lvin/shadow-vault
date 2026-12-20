@@ -75,6 +75,19 @@ class VaultTest {
         });
     }
 
+    @Test void starterCategoriesAreLimitedAndStayDeletedAfterReopen() throws Exception {
+        register();
+        var s = login();
+        var starters = vault.categories(s).stream().map(CategorySummary::category)
+                .filter(category -> category.id() != null).toList();
+        assertEquals(List.of("Personal", "Work", "Education"), starters.stream().map(Category::name).toList());
+        for (Category category : starters) vault.deleteCategory(s, category);
+        auth.logout();
+        db.close();
+        db.open();
+        assertEquals(List.of(Category.NONE), vault.categories(login()).stream().map(CategorySummary::category).toList());
+    }
+
     @Test void categoryNamesAreCanonicalAndDuplicatesAreRejected() throws Exception {
         register();
         var s = login();

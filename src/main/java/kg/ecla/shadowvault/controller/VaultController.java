@@ -138,7 +138,11 @@ final class VaultController {
         (notesOnly ? notes : all).requestFocus();
     }
 
-    @FXML private void manage() {
+    @FXML private void manage() { openCategories(false); }
+
+    @FXML private void addCategory() { openCategories(true); }
+
+    private void openCategories(boolean create) {
         if (writing) return;
         leaveTools();
         if (categoryPage == null) {
@@ -160,10 +164,14 @@ final class VaultController {
                 return;
             }
         }
-        refreshCategories(filter.getValue());
+        refreshCategories(filter.getValue(), create);
     }
 
     void refreshCategories(Category preferred) {
+        refreshCategories(preferred, false);
+    }
+
+    private void refreshCategories(Category preferred, boolean create) {
         cancelList.run();
         categoryPage.loading();
         cancelList = tasks.run(() -> context.vault.categories(session), groups -> {
@@ -176,6 +184,7 @@ final class VaultController {
             updating = false;
             navigation(data, Category.ALL);
             categoryPage.populate(groups, preferred);
+            if (create) categoryPage.create();
         }, error -> categoryPage.failed());
     }
 

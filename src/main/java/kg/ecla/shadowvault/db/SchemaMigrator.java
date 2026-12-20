@@ -77,7 +77,7 @@ final class SchemaMigrator {
                 """);
         execute(c, "CREATE INDEX entries_by_category ON vault_entries(category_id)");
         try (var ps = c.prepareStatement("INSERT INTO categories(name) VALUES (?)")) {
-            for (String name : List.of("Personal", "Work", "Education", "Finance", "Social")) {
+            for (String name : List.of("Personal", "Work", "Education")) {
                 ps.setString(1, name);
                 Database.requireOne(ps.executeUpdate());
             }
