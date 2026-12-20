@@ -587,3 +587,67 @@
 .ring-track.attention { -fx-stroke: -sv-bad; }
 .selection-rail { -fx-fill: -sv-accent; }
 .root:short .dashboard .recent-row { -fx-min-height: 45; -fx-pref-height: 45; }
+
+/* Dashboard layout and block library */
+.scenic #customizeDashboard {
+    -fx-background-color: rgba(13,23,38,.78); -fx-border-color: rgba(255,255,255,.34); -fx-text-fill: white;
+}
+.scenic #customizeDashboard .icon { -fx-stroke: white; }
+.scenic #customizeDashboard:hover { -fx-background-color: #283C51; }
+#customizeDashboard:focused { -fx-border-color: -sv-accent; }
+.dashboard .dash-action {
+    -fx-padding: 0 12; -fx-alignment: center-left; -fx-graphic-text-gap: 12;
+    -fx-border-color: transparent; -fx-font-size: 14px;
+}
+.dashboard .dash-action > .icon { -fx-stroke: -sv-accent; }
+.dashboard .dash-action:hover { -fx-border-color: -sv-edge; -fx-background-color: -sv-hover; }
+.layout-editor { -fx-padding: 22 26; -fx-background-radius: 20; -fx-border-radius: 20; }
+.layout-content { -fx-padding: 2 6 4 2; }
+.layout-editor .eyebrow { -fx-font-size: 11px; }
+.layout-editor .ghost .icon, #flipCounters .icon { -fx-stroke: -sv-accent; }
+.layout-editor #flipCounters { -fx-min-height: 24; -fx-pref-height: 24; -fx-font-size: 13px; }
+.layout-editor #flipCounters .icon { -fx-scale-x: .85; -fx-scale-y: .85; }
+.block-lane, #counterSlots {
+    -fx-padding: 8; -fx-background-color: -sv-bg; -fx-background-radius: 14; -fx-border-radius: 14;
+    -fx-border-color: -sv-line; -fx-min-height: 72;
+}
+.layout-tile {
+    -fx-min-height: 54; -fx-pref-height: 54; -fx-padding: 4 7 4 10; -fx-cursor: open-hand;
+    -fx-background-color: -sv-panel; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: -sv-line;
+}
+.layout-tile:hover { -fx-border-color: -sv-edge; -fx-background-color: -sv-raised; }
+.layout-tile .grip { -fx-stroke: -sv-muted; -fx-stroke-width: 2.6; -fx-scale-x: .85; -fx-scale-y: .85; }
+.layout-badge {
+    -fx-min-width: 31; -fx-min-height: 31; -fx-max-width: 31; -fx-max-height: 31;
+    -fx-background-color: -sv-wash; -fx-background-radius: 9;
+}
+.layout-badge .icon { -fx-stroke: -sv-mark; -fx-scale-x: .88; -fx-scale-y: .88; }
+.tile-title { -fx-font-size: 14px; -fx-font-weight: bold; -fx-padding: 0 0 0 5; }
+.layout-editor .tile-action {
+    -fx-min-width: 28; -fx-pref-width: 28; -fx-min-height: 30; -fx-pref-height: 30; -fx-padding: 0;
+    -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-radius: 7;
+}
+.tile-action .icon { -fx-stroke: -sv-muted; -fx-scale-x: .8; -fx-scale-y: .8; }
+.tile-action:disabled .icon { -fx-opacity: .24; }
+.layout-editor .tile-action:hover { -fx-background-color: -sv-selected; }
+.tile-action:hover .icon { -fx-stroke: -sv-accent; }
+.layout-editor .hide-block:hover { -fx-background-color: -sv-danger; }
+.hide-block:hover .icon { -fx-stroke: -sv-bad; }
+.layout-editor .drop-here, .layout-editor #counterSlots.drop-here, .layout-editor .tile-action:focused {
+    -fx-background-color: -sv-selected; -fx-border-color: -sv-accent;
+}
+.layout-editor .moving-block { -fx-opacity: .53; -fx-cursor: closed-hand; }
+.drop-hint { -fx-min-height: 54; -fx-alignment: center; -fx-font-size: 13px; }
+.available-blocks { -fx-padding: 4 0 0 0; }
+.layout-editor .add-block {
+    -fx-padding: 0 13; -fx-background-color: -sv-raised; -fx-border-color: -sv-edge;
+    -fx-min-height: 37; -fx-pref-height: 37; -fx-font-size: 13px;
+}
+.add-block .icon { -fx-stroke: -sv-mark; -fx-scale-x: .85; -fx-scale-y: .85; }
+.layout-editor .add-block:hover, .layout-editor .add-block:focused {
+    -fx-background-color: -sv-wash; -fx-border-color: -sv-mark;
+}
+.square .block-lane, .square #counterSlots, .square .layout-badge, .square .layout-tile {
+    -fx-background-radius: 4; -fx-border-radius: 4;
+}
+.animated .layout-tile, .animated .add-block { transition: -fx-border-color 120ms ease-out; }

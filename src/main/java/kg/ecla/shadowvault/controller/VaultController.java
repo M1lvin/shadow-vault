@@ -214,6 +214,7 @@ final class VaultController {
         commands.add(action("Dashboard", "", this::dashboard));
         commands.add(action("Favorites", "", this::favorites));
         if (home != null && home.ready()) {
+            commands.add(action("Customize dashboard", "", this::customizeDashboard));
             commands.add(action("New login", "Ctrl+N", () -> newDashboardItem(false)));
             commands.add(action("New note", "Ctrl+Shift+N", () -> newDashboardItem(true)));
         } else if (itemsPage.isVisible() && !add.isDisabled()) {
@@ -426,9 +427,9 @@ final class VaultController {
         (notesOnly ? notes : all).requestFocus();
     }
 
-    @FXML private void manage() { openCategories(filter.getValue(), ignored -> {}); }
+    @FXML void manage() { openCategories(filter.getValue(), ignored -> {}); }
 
-    @FXML private void addCategory() { openCategories(filter.getValue(), CategoriesController::create); }
+    @FXML void addCategory() { openCategories(filter.getValue(), CategoriesController::create); }
 
     private void openCategories(Category preferred, Consumer<CategoriesController> afterLoad) {
         if (writing) return;
@@ -554,6 +555,37 @@ final class VaultController {
         }
     }
 
+    DashboardLayout dashboardLayout() { return context.dashboard.current(); }
+
+    void lockVault() { lock.request(); }
+
+    void customizeDashboard() {
+        if (home == null || writing || overlay.isVisible()) return;
+        var controller = new DashboardEditorController(dashboardLayout(), this::saveDashboard, () -> {
+            dismiss();
+            home.focusCustomize();
+        });
+        try {
+            modal(Navigator.load("dashboard-editor", controller));
+            controller.focus();
+        } catch (IOException e) {
+            home.error("Could not open dashboard settings.");
+        }
+    }
+
+    private void saveDashboard(DashboardLayout value, Runnable failed) {
+        tasks.run(() -> {
+            if (!context.auth.isCurrent(session)) throw new IllegalStateException();
+            context.dashboard.save(value);
+            return value;
+        }, saved -> {
+            clearModal();
+            home.applyLayout(saved);
+            home.focusCustomize();
+            notifyUser("Dashboard saved", true);
+        }, _ -> failed.run());
+    }
+
     String greeting() { return greeting.getText(); }
     LibraryStore library() { return context.library; }
     CategoryStyle style(Category category) { return library().current().style(category); }
@@ -616,7 +648,7 @@ final class VaultController {
         toastTimeout.playFromStart();
     }
 
-    @FXML private void generator() {
+    @FXML void generator() {
         if (generatorPage != null) return;
         var controller = new GeneratorController(screenTasks(), clipboard, preferences(), null, () -> {});
         try {
@@ -862,6 +894,7 @@ final class VaultController {
                 .sorted(Comparator.comparing((CategorySummary group) -> !context.sidebarPins.contains(group.category().id()))
                         .thenComparingInt(group -> priority.getOrDefault(group.category().id(), Integer.MAX_VALUE)))
                 .toList();
+        if (home != null) home.updateCategories(visibleGroups, visual);
         var movable = visibleGroups.stream().map(CategorySummary::category).map(Category::id)
                 .filter(Objects::nonNull).toList();
         for (CategorySummary group : visibleGroups) {

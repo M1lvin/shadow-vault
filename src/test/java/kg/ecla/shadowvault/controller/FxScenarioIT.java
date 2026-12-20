@@ -22,6 +22,8 @@ import javafx.scene.input.MouseDragEvent;
 import javafx.stage.Stage;
 import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.model.Category;
+import kg.ecla.shadowvault.model.DashboardLayout;
+import kg.ecla.shadowvault.model.DashboardLayout.Block;
 import kg.ecla.shadowvault.model.EntryType;
 import kg.ecla.shadowvault.model.Item;
 import kg.ecla.shadowvault.model.Preferences;
@@ -576,6 +578,148 @@ class FxScenarioIT {
             assertEquals(i == number - 1, fx(() -> node(id).isVisible() && node(id).isManaged()));
         }
         assertEquals(number != 1, fx(() -> node("previousStep").isVisible()));
+    }
+
+    private void dragBlock(String from, String onto, boolean allowed) throws Exception {
+        fx(() -> {
+            Node source = node(from), target = node(onto);
+            assertNotNull(source.getOnDragDetected());
+            target.fireEvent(new MouseDragEvent(MouseDragEvent.MOUSE_DRAG_ENTERED, 1, 1, 1, 1,
+                    MouseButton.PRIMARY, 1, false, false, false, false, true, false, false,
+                    false, false, null, source));
+            assertEquals(allowed, target.getStyleClass().contains("drop-here"));
+            target.fireEvent(new MouseDragEvent(MouseDragEvent.MOUSE_DRAG_RELEASED, 1, 1, 1, 1,
+                    MouseButton.PRIMARY, 1, false, false, false, false, false, false, false,
+                    false, false, null, source));
+            return null;
+        });
+    }
+
+    @Test void dashboardLayoutEditsAndRestarts() throws Exception {
+        setup(false);
+        for (int i = 0; i < 4; i++) press("savePreferences");
+        until("dashboard", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
+        press("dashNote");
+        type("title", "Travel checklist");
+        type("note", "Fictional itinerary.");
+        category("category", new Category(2, "Work"));
+        press("save");
+        until("dashboard note", () -> "Secure notes, 1".equals(node("noteCard").getAccessibleText()));
+        int total = 0;
+        for (String title : java.util.List.of("Design files", "Campus portal", "Travel tickets")) {
+            press("dashLogin");
+            type("title", title);
+            type("login", "demo@example.test");
+            type("password", "fictional test value");
+            type("website", "https://" + title.substring(0, title.indexOf(' ')).toLowerCase(java.util.Locale.ROOT) + ".example");
+            category("category", total == 1 ? new Category(3, "Education") : new Category(1, "Personal"));
+            press("save");
+            String expected = "Logins, " + ++total;
+            until("dashboard login", () -> expected.equals(node("loginCard").getAccessibleText()));
+        }
+        press("customizeDashboard");
+        snapshot("dashboard-editor");
+        press("hideRECENT");
+        press("acrossBACKUP");
+        press("cancelLayout");
+        assertNotNull(fx(() -> node("recentPanel")));
+        assertEquals(DashboardLayout.DEFAULT, context.dashboard.current());
+        press("customizeDashboard");
+        press("hideSECURITY");
+        press("hideFAVORITES");
+        press("hideSTARS");
+        press("earlierNOTES");
+        press("flipCounters");
+        dragBlock("blockRECENT", "counterSlots", false);
+        dragBlock("blockBACKUP", "blockRECENT", true);
+        dragBlock("addBlockCATEGORIES", "rightSlots", true);
+        press("addBlockACTIONS");
+        press("earlierRECENT");
+        press("saveLayout");
+        until("saved layout", () -> node("layoutEditor") == null && node("categoryRows") != null);
+        var saved = context.dashboard.current();
+        assertTrue(saved.below());
+        assertEquals(java.util.List.of(Block.NOTES, Block.LOGINS), saved.counters());
+        assertEquals(java.util.List.of(Block.RECENT, Block.BACKUP), saved.left());
+        assertEquals(java.util.List.of(Block.CATEGORIES, Block.ACTIONS), saved.right());
+        assertNull(fx(() -> node("securityPanel")));
+        assertNull(fx(() -> node("starCard")));
+        close();
+        open();
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        press("submit");
+        until("reopened layout", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
+        assertEquals(saved, context.dashboard.current());
+        assertTrue(fx(() -> ((javafx.scene.layout.VBox) node("board")).getChildren().getLast() == node("metrics")));
+        assertTrue(fx(() -> node("backupPanel").getParent() == node("leftColumn")));
+        assertTrue(fx(() -> node("categoriesPanel").getParent() == node("rightColumn")));
+        assertNull(fx(() -> node("checkedTotal")));
+        snapshot("dashboard-personal");
+        press("dashGenerator");
+        assertNotNull(fx(() -> node("generatorLength")));
+        press("dashboard");
+        until("dashboard after generator", () -> node("dashNote") != null && !node("dashNote").isDisabled());
+        press("dashCategory");
+        until("new category from quick actions", () -> node("name") instanceof TextField);
+        press("cancel");
+        press("dashboard");
+        until("dashboard after categories", () -> node("dashNote") != null && !node("dashNote").isDisabled());
+        fx(() -> {
+            ((Button) ((javafx.scene.layout.VBox) node("categoryRows")).getChildren().get(1)).fire();
+            return null;
+        });
+        waitForNote("Travel checklist");
+        press("dashboard");
+        until("return to dashboard", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
+        press("customizeDashboard");
+        press("resetLayout");
+        key("cancelLayout", KeyCode.L, true);
+        until("locked with unsaved layout", () -> node("submit") != null && node("layoutEditor") == null);
+        assertEquals(saved, context.dashboard.current());
+    }
+
+    @Test void dashboardEmptyAndFailedSave() throws Exception {
+        setup(false);
+        for (int i = 0; i < 4; i++) press("savePreferences");
+        until("dashboard", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
+        press("openPreferences");
+        press("pickGLACIER");
+        toggle("largeText");
+        press("savePreferences");
+        until("saved", () -> node("preferencesCard") == null);
+        fx(() -> { stage.setWidth(1024); stage.setHeight(700); return null; });
+        press("customizeDashboard");
+        press("acrossSECURITY");
+        press("addBlockACTIONS");
+        snapshot("dashboard-editor-compact");
+        press("resetLayout");
+        for (Block block : Block.values()) {
+            if (DashboardLayout.DEFAULT.contains(block)) press("hide" + block);
+        }
+        var blocked = Files.createDirectory(temp.resolve("vault/.dashboard-v1"));
+        press("saveLayout");
+        until("save error", () -> node("layoutError") != null && node("layoutError").isVisible());
+        assertEquals(DashboardLayout.DEFAULT, context.dashboard.current());
+        Files.delete(blocked);
+        press("saveLayout");
+        until("blank dashboard", () -> node("layoutEditor") == null && node("addDashBlocks") != null);
+        assertNull(fx(() -> node("metrics")));
+        assertNull(fx(() -> node("columns")));
+        press("addDashBlocks");
+        press("addBlockBACKUP");
+        press("acrossBACKUP");
+        press("saveLayout");
+        until("one column", () -> node("layoutEditor") == null && node("backupPanel") != null);
+        snapshot("dashboard-single");
+        assertTrue(fx(() -> node("backupPanel").getBoundsInParent().getWidth()
+                > node("columns").getBoundsInParent().getWidth() * .95));
+        press("customizeDashboard");
+        press("resetLayout");
+        press("saveLayout");
+        until("default restored", () -> node("layoutEditor") == null && node("checkedTotal") != null
+                && "0".equals(label("checkedTotal")));
+        assertEquals(DashboardLayout.DEFAULT, context.dashboard.current());
     }
 
     @Test void dashboardFavoritesAndCategoryStyle() throws Exception {

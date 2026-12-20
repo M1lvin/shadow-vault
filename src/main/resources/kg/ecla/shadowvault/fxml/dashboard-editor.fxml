@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="layoutEditor" styleClass="dialog-card,layout-editor"
+      maxWidth="904" prefHeight="612" maxHeight="612" minHeight="0" spacing="16">
+    <HBox alignment="CENTER_LEFT" spacing="16">
+        <VBox spacing="5" HBox.hgrow="ALWAYS">
+            <Label text="Customize dashboard" styleClass="heading"/>
+            <Label text="Drag blocks or use the arrows. Hide a block with × and add it back anytime." styleClass="muted" wrapText="true"/>
+        </VBox>
+        <Button fx:id="resetLayout" text="Reset layout" styleClass="ghost" onAction="#reset" minWidth="-Infinity"/>
+    </HBox>
+    <ScrollPane fx:id="layoutScroll" fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" minHeight="0">
+        <VBox spacing="16" styleClass="layout-content">
+            <VBox fx:id="placement" spacing="16">
+                <VBox fx:id="counterGroup" spacing="8">
+                    <HBox alignment="CENTER_LEFT">
+                        <Label text="COUNTERS" styleClass="eyebrow"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="flipCounters" styleClass="link-button" onAction="#flip"/>
+                    </HBox>
+                    <HBox fx:id="counterSlots" spacing="10" alignment="CENTER_LEFT"/>
+                </VBox>
+                <GridPane fx:id="panelGroup" hgap="14">
+                    <columnConstraints>
+                        <ColumnConstraints percentWidth="50"/>
+                        <ColumnConstraints percentWidth="50"/>
+                    </columnConstraints>
+                    <VBox spacing="8" minWidth="0">
+                        <Label text="LEFT COLUMN" styleClass="eyebrow"/>
+                        <VBox fx:id="leftSlots" styleClass="block-lane" spacing="8" VBox.vgrow="ALWAYS"/>
+                    </VBox>
+                    <VBox spacing="8" minWidth="0" GridPane.columnIndex="1">
+                        <Label text="RIGHT COLUMN" styleClass="eyebrow"/>
+                        <VBox fx:id="rightSlots" styleClass="block-lane" spacing="8" VBox.vgrow="ALWAYS"/>
+                    </VBox>
+                </GridPane>
+            </VBox>
+            <VBox spacing="10" styleClass="available-blocks">
+                <Label fx:id="availableTitle" text="ADD BLOCKS" styleClass="eyebrow"/>
+                <FlowPane fx:id="availableBlocks" hgap="10" vgap="8" prefWrapLength="740"/>
+            </VBox>
+        </VBox>
+    </ScrollPane>
+    <Label fx:id="layoutError" styleClass="error" visible="false" managed="false" wrapText="true"/>
+    <HBox alignment="CENTER_RIGHT" spacing="12">
+        <Label fx:id="layoutCount" styleClass="muted,small"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="cancelLayout" text="Cancel" cancelButton="true" onAction="#cancel"/>
+        <Button fx:id="saveLayout" text="Save layout" styleClass="primary" defaultButton="true" onAction="#save"/>
+    </HBox>
+</VBox>
