@@ -13,11 +13,13 @@ import kg.ecla.shadowvault.db.Database;
 import kg.ecla.shadowvault.db.BackupDao;
 import kg.ecla.shadowvault.db.CategoryDao;
 import kg.ecla.shadowvault.db.EntryDao;
+import kg.ecla.shadowvault.db.ProfileFiles;
 import kg.ecla.shadowvault.db.UserDao;
 import kg.ecla.shadowvault.security.PasswordHasher;
 import kg.ecla.shadowvault.service.AuthService;
 import kg.ecla.shadowvault.service.PreferenceStore;
 import kg.ecla.shadowvault.service.DashboardStore;
+import kg.ecla.shadowvault.service.WorkspaceStore;
 import kg.ecla.shadowvault.service.LibraryStore;
 import kg.ecla.shadowvault.service.BackupService;
 import kg.ecla.shadowvault.service.VaultService;
@@ -35,16 +37,19 @@ public final class AppContext implements AutoCloseable {
     public final SidebarPins sidebarPins;
     public final PreferenceStore preferences;
     public final DashboardStore dashboard;
+    public final WorkspaceStore workspace;
     public final LibraryStore library;
 
     public AppContext(Path path, Clock clock) {
         this.clock = clock;
         db = new Database(path);
-        tourMarker = path.resolveSibling(".tour-v1-complete");
-        sidebarPins = new SidebarPins(path.toAbsolutePath().resolveSibling(".shadow-vault-sidebar-pins"), worker);
-        library = new LibraryStore(path.toAbsolutePath().resolveSibling(".shadow-vault-library-v1"));
-        dashboard = new DashboardStore(path.toAbsolutePath().resolveSibling(".dashboard-v1"));
-        preferences = new PreferenceStore(path.toAbsolutePath().resolveSibling(".preferences-v1"));
+        Path profile = path.toAbsolutePath().getParent();
+        tourMarker = profile.resolve(ProfileFiles.TOUR);
+        sidebarPins = new SidebarPins(profile.resolve(ProfileFiles.PINS), worker);
+        library = new LibraryStore(profile.resolve(ProfileFiles.LIBRARY));
+        workspace = new WorkspaceStore(profile.resolve(".shadow-vault-workspace-v1"));
+        dashboard = new DashboardStore(profile.resolve(ProfileFiles.DASHBOARD));
+        preferences = new PreferenceStore(profile.resolve(ProfileFiles.PREFERENCES));
         auth = new AuthService(db, new UserDao(), new PasswordHasher(), clock);
         vault = new VaultService(db, new EntryDao(), new CategoryDao(), auth, clock);
         backup = new BackupService(new BackupDao(db), auth, library, clock);
@@ -57,6 +62,7 @@ public final class AppContext implements AutoCloseable {
         library.load();
         preferences.load();
         dashboard.load();
+        workspace.load();
         return auth.status();
     }
 

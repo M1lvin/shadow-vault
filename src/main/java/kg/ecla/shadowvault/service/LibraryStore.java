@@ -18,6 +18,8 @@ public final class LibraryStore {
     private final Path file;
     private volatile State current = State.EMPTY;
     private volatile boolean unavailable;
+    // Keep unreadable preferences intact. A later successful load can re-enable writes.
+    private boolean unreadable;
 
     public record State(Set<UUID> stars, Map<Integer, CategoryStyle> styles, List<Integer> order,
                         List<UUID> recent, LocalDate backup) {
@@ -50,6 +52,7 @@ public final class LibraryStore {
     public void load() {
         current = State.EMPTY;
         unavailable = false;
+        unreadable = false;
         if (Files.notExists(file)) return;
         try (var input = Files.newInputStream(file)) {
             byte[] bytes = input.readNBytes(LIMIT + 1);
@@ -70,6 +73,7 @@ public final class LibraryStore {
             current = new State(stars, styles, order, recent,
                     p.containsKey("backup") ? LocalDate.parse(p.getProperty("backup")) : null);
         } catch (IOException | IllegalArgumentException | java.time.DateTimeException e) {
+            unreadable = true;
             unavailable = true;
         }
     }
@@ -138,6 +142,7 @@ public final class LibraryStore {
     }
 
     private void save(State next) throws IOException {
+        if (unreadable) throw new IOException("Library preferences could not be loaded.");
         var p = new Properties();
         p.setProperty("stars", join(next.stars));
         p.setProperty("order", join(next.order));

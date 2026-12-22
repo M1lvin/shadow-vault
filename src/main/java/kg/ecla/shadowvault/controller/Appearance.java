@@ -12,11 +12,23 @@ import kg.ecla.shadowvault.model.Preferences.*;
 final class Appearance {
     private Appearance() {}
 
+    private static boolean fontsReady;
+
+    static void loadFonts() {
+        if (fontsReady) return;
+        for (String weight : new String[]{"Regular", "SemiBold", "Bold"}) {
+            var font = kg.ecla.shadowvault.App.class.getResource("fonts/Inter-" + weight + ".ttf");
+            if (font != null) javafx.scene.text.Font.loadFont(font.toExternalForm(), 14);
+        }
+        fontsReady = true;
+    }
+
     static String accent(Theme theme, Accent choice) {
-        boolean light = theme == Theme.GLACIER || theme == Theme.SOLSTICE;
+        boolean light = theme.light();
         return switch (choice) {
             case AUTO -> accent(theme, switch (theme) {
-                case AURORA -> Accent.MINT;
+                case OBSIDIAN, GRAPHITE, EMERALD, PEARL, AURORA -> Accent.MINT;
+                case MIDNIGHT -> Accent.BLUE;
                 case DUSK -> Accent.LILAC;
                 case GLACIER -> Accent.BLUE;
                 case SOLSTICE -> Accent.AMBER;
@@ -30,15 +42,18 @@ final class Appearance {
     }
 
     static void apply(Node root, Preferences p) {
-        root.getStyleClass().removeAll("aurora", "dusk", "glacier", "solstice", "square", "large", "animated");
+        for (Theme theme : Theme.values()) root.getStyleClass().remove(theme.name().toLowerCase(Locale.ROOT));
+        root.getStyleClass().removeAll("square", "large", "animated", "glide");
         root.getStyleClass().add(p.theme().name().toLowerCase(Locale.ROOT));
         if (!p.rounded()) root.getStyleClass().add("square");
         if (p.largeText()) root.getStyleClass().add("large");
         if (p.motion() != Motion.OFF) root.getStyleClass().add("animated");
-        root.setStyle("-sv-accent: " + accent(p.theme(), p.accent()) + ";");
+        if (p.motion() == Motion.GLIDE) root.getStyleClass().add("glide");
+        root.setStyle("-sv-accent: " + accent(p.theme(), p.accent()) + "; -fx-font-size: " + p.textSize() + "px;");
     }
 
     static Animation enter(Node node, Motion motion, int dx, int dy) {
+        if (node.getProperties().remove("entrance") instanceof Animation running) running.stop();
         node.setTranslateX(0);
         node.setTranslateY(0);
         node.setOpacity(1);
@@ -57,6 +72,8 @@ final class Appearance {
             slide.setInterpolator(Interpolator.EASE_OUT);
             animation.getChildren().add(slide);
         }
+        node.getProperties().put("entrance", animation);
+        animation.setOnFinished(_ -> node.getProperties().remove("entrance", animation));
         animation.play();
         return animation;
     }

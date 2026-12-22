@@ -52,6 +52,43 @@ class BackupTest {
         }
     }
 
+    @Test void restoringKeepsAUsableCopyAndRejectsChangedFiles() throws Exception {
+        Path live = temp.resolve("live.db");
+        Path incoming = temp.resolve("incoming.db");
+        try (var f = new Fixture(live, "Owner")) {
+            var id = f.vault.create(f.session, note);
+            f.backup.create(f.session, incoming);
+            var preview = f.backup.inspect(f.session, incoming);
+            assertEquals(Files.size(incoming), preview.size());
+            assertEquals(Files.getLastModifiedTime(incoming).toInstant(), preview.modified());
+            var revised = new NoteData("Newer", Category.NONE, "Updated text");
+            f.vault.update(f.session, id, revised);
+            byte[] original = Files.readAllBytes(live);
+            var another = temp.resolve("another.db");
+            f.backup.create(f.session, another);
+            var pristine = Files.readAllBytes(incoming);
+            Files.write(incoming, Files.readAllBytes(another));
+            Files.setLastModifiedTime(incoming, java.nio.file.attribute.FileTime.from(preview.modified()));
+            assertThrows(IOException.class, () -> f.backup.restore(f.session, preview));
+            assertArrayEquals(original, Files.readAllBytes(live));
+            assertTrue(f.auth.isCurrent(f.session));
+            Files.write(incoming, pristine);
+            f.backup.restore(f.session, f.backup.inspect(f.session, incoming));
+            Path recovery;
+            try (var paths = Files.list(temp)) {
+                recovery = paths.filter(path -> path.getFileName().toString().startsWith("before-restore-"))
+                        .findFirst().orElseThrow();
+            }
+            assertArrayEquals(original, Files.readAllBytes(recovery));
+            var current = f.auth.login("Owner", password("Owner")).session();
+            assertEquals(note, f.vault.read(current, id));
+            assertThrows(IOException.class, () -> f.backup.create(current, recovery));
+            f.backup.restore(current, recovery);
+            var recovered = f.auth.login("Owner", password("Owner")).session();
+            assertEquals(revised, f.vault.read(recovered, id));
+        }
+    }
+
     @Test void failureAfterSwapRollsBackExactBytesWithoutReleasingTheLock() throws Exception {
         Path original = temp.resolve("live.db");
         try (var f = new Fixture(original, "Owner")) {
@@ -110,6 +147,43 @@ class BackupTest {
             f.auth.logout();
             assertThrows(IllegalStateException.class, () -> f.backup.create(f.session, backup));
             assertThrows(IllegalStateException.class, () -> f.backup.restore(f.session, backup));
+        }
+    }
+
+    @Test void backupCannotReplaceProfileFilesOrStagingFiles() throws Exception {
+        try (var f = new Fixture(temp.resolve("vault.db"), "Owner")) {
+            for (String name : java.util.List.of(".dashboard-v1", ".PREFERENCES-v1", ".tour-v1-complete",
+                    ".SHADOW-VAULT-sidebar-pins", ".shadow-vault-library-v1", ".SHADOW-VAULT-rollback-7.bak",
+                    "prefs-17.tmp", "layout-23.tmp")) {
+                Path marker = Files.writeString(temp.resolve(name), "Original preference");
+                assertThrows(IOException.class, () -> f.backup.create(f.session, marker), name);
+                assertEquals("Original preference", Files.readString(marker));
+            }
+            Path normal = temp.resolve("backup.db");
+            f.backup.create(f.session, normal);
+            assertTrue(Files.size(normal) > 0);
+        }
+    }
+
+    @Test void unusableMetadataIsRejectedBeforeReplacement() throws Exception {
+        Path original = temp.resolve("vault.db");
+        try (var f = new Fixture(original, "Owner")) {
+            var id = f.vault.create(f.session, note);
+            byte[] before = Files.readAllBytes(original);
+            Path snapshot = temp.resolve("snapshot.db");
+            for (String sql : java.util.List.of("UPDATE users SET username=' Owner '",
+                    "UPDATE categories SET id=2147483648 WHERE id=1",
+                    "UPDATE vault_entries SET website='https://example.test'",
+                    "UPDATE vault_entries SET title='   '",
+                    "UPDATE vault_entries SET created_at='2025-02-30'")) {
+                f.backup.create(f.session, snapshot);
+                try (var c = DriverManager.getConnection("jdbc:sqlite:" + snapshot.toUri())) {
+                    Database.execute(c, sql);
+                }
+                assertThrows(java.sql.SQLException.class, () -> f.backup.restore(f.session, snapshot), sql);
+                assertArrayEquals(before, Files.readAllBytes(original));
+                assertEquals(note, f.vault.read(f.session, id));
+            }
         }
     }
 

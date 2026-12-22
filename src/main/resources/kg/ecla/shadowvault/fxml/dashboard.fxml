@@ -5,22 +5,32 @@
 <?import javafx.scene.shape.*?>
 <ScrollPane xmlns:fx="http://javafx.com/fxml/1" fx:id="dashboardPage" fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" minWidth="0" minHeight="0">
     <VBox fx:id="board" spacing="16" styleClass="dashboard" minWidth="0">
+        <HBox spacing="10" alignment="CENTER_LEFT" styleClass="workspace-bar">
+            <StackPane HBox.hgrow="ALWAYS" minWidth="100" maxWidth="450" alignment="CENTER_LEFT">
+                <TextField fx:id="dashSearch" promptText="Search vault" styleClass="search" accessibleText="Search vault"/>
+                <HBox alignment="CENTER" maxWidth="44" mouseTransparent="true">
+                    <SVGPath styleClass="icon,search-icon" content="M12 12 L17 17 M14 7 A7 7 0 1 1 0 7 A7 7 0 1 1 14 7"/>
+                </HBox>
+                <HBox alignment="CENTER_RIGHT" styleClass="search-actions" mouseTransparent="true">
+                    <Label fx:id="dashHint" text="Ctrl F" styleClass="keycap"/>
+                </HBox>
+            </StackPane>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="customizeDashboard" text="Customize" minWidth="-Infinity" styleClass="ghost" accessibleText="Customize dashboard"/>
+            <Button fx:id="dashNote" text="New note" minWidth="-Infinity" styleClass="ghost"/>
+            <Button fx:id="dashLogin" text="New login" minWidth="-Infinity" styleClass="primary"/>
+        </HBox>
         <StackPane fx:id="horizon">
-            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="dash-header">
-                <VBox spacing="4" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" minWidth="0">
-                    <Label fx:id="today" styleClass="eyebrow"/>
-                    <Label fx:id="welcome" styleClass="heading"/>
-                </VBox>
-                <Button fx:id="customizeDashboard" text="Customize" minWidth="-Infinity" accessibleText="Customize dashboard"/>
-                <Button fx:id="dashNote" text="New note" minWidth="-Infinity"/>
-                <Button fx:id="dashLogin" text="New login" minWidth="-Infinity" styleClass="primary"/>
-            </HBox>
+            <VBox fx:id="headline" alignment="CENTER_LEFT" spacing="4" styleClass="dash-header">
+                <Label fx:id="today" styleClass="eyebrow"/>
+                <Label fx:id="welcome" styleClass="heading"/>
+            </VBox>
         </StackPane>
         <Label fx:id="dashStatus" styleClass="error" visible="false" managed="false" wrapText="true"/>
-        <HBox fx:id="metrics" spacing="14">
-            <Button fx:id="loginCard" styleClass="metric,tone-1" HBox.hgrow="ALWAYS" maxWidth="Infinity" prefWidth="230"/>
-            <Button fx:id="noteCard" styleClass="metric,tone-4" HBox.hgrow="ALWAYS" maxWidth="Infinity" prefWidth="230"/>
-            <Button fx:id="starCard" styleClass="metric,tone-3" HBox.hgrow="ALWAYS" maxWidth="Infinity" prefWidth="230"/>
+        <HBox fx:id="metrics" spacing="6">
+            <Button fx:id="loginCard" styleClass="metric,tone-1" minWidth="-Infinity"/>
+            <Button fx:id="noteCard" styleClass="metric,tone-4" minWidth="-Infinity"/>
+            <Button fx:id="starCard" styleClass="metric,tone-3" minWidth="-Infinity"/>
         </HBox>
         <GridPane fx:id="columns" hgap="16" VBox.vgrow="ALWAYS">
             <rowConstraints><RowConstraints vgrow="ALWAYS"/></rowConstraints>
@@ -41,15 +51,15 @@
                     <HBox alignment="CENTER_LEFT">
                         <Label fx:id="recentHeading" text="Recently updated" styleClass="dash-title"/>
                         <Region HBox.hgrow="ALWAYS"/>
-                        <Button fx:id="seeRecent" text="View all" styleClass="link-button"/>
+                        <Button fx:id="seeRecent" text="All items" styleClass="link-button"/>
                     </HBox>
                     <VBox fx:id="recentRows" spacing="1" alignment="TOP_LEFT" VBox.vgrow="ALWAYS"/>
                 </VBox>
             </VBox>
-            <VBox fx:id="rightColumn" spacing="14" GridPane.columnIndex="1" minWidth="0">
+            <VBox fx:id="rightColumn" styleClass="dashboard-side" spacing="14" GridPane.columnIndex="1" minWidth="0">
                 <VBox fx:id="securityPanel" styleClass="panel,dash-panel" spacing="14" VBox.vgrow="ALWAYS">
                     <Label fx:id="auditHeading" text="Security Center" styleClass="dash-title"/>
-                    <HBox spacing="18" alignment="CENTER_LEFT" VBox.vgrow="ALWAYS">
+                    <HBox spacing="18" alignment="CENTER_LEFT">
                         <StackPane styleClass="audit-ring">
                             <Group>
                                 <Circle fx:id="auditTrack" radius="42" styleClass="ring-track"/>
@@ -66,12 +76,12 @@
                             <Label fx:id="reuseTotal" styleClass="muted,small"/>
                         </VBox>
                     </HBox>
-                    <Button fx:id="reviewSecurity" text="Open report" maxWidth="Infinity"/>
+                    <Button fx:id="reviewSecurity" text="Review logins" styleClass="link-button"/>
                 </VBox>
                 <VBox fx:id="backupPanel" styleClass="panel,dash-panel" spacing="12">
                     <Label fx:id="backupHeading" text="Vault backup" styleClass="dash-title"/>
-                    <Label fx:id="backupDate" styleClass="muted" wrapText="true"/>
-                    <Button fx:id="dashBackup" text="Backup &amp; Restore" maxWidth="Infinity"/>
+                    <Label fx:id="backupDate" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+                    <Button fx:id="dashBackup" text="Backup &amp; Restore" styleClass="link-button"/>
                 </VBox>
             </VBox>
         </GridPane>

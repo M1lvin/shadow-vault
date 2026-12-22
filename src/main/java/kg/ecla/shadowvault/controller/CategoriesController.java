@@ -60,6 +60,7 @@ final class CategoriesController {
     }
 
     void failed() {
+        categoryTable.setDisable(false);
         categoryStatus.getStyleClass().add("error");
         categoryStatus.setText("Could not load categories. Choose Categories to retry.");
         categoryCount.setText("Unavailable");

@@ -1,6 +1,8 @@
 package kg.ecla.shadowvault.controller;
 
 import java.io.IOException;
+import java.net.URI;
+import java.util.function.Supplier;
 import java.util.Objects;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.fxml.FXMLLoader;
@@ -19,6 +21,11 @@ import kg.ecla.shadowvault.security.Session;
 import kg.ecla.shadowvault.service.AuthService;
 
 public final class Navigator implements AutoCloseable {
+    @FunctionalInterface
+    interface Browser { void open(URI site) throws IOException; }
+
+    private final Supplier<PasswordClipboard> clipboard;
+    private final Browser browser;
     private final AppContext context;
     private final Stage stage;
     private final BackupController.FilePicker backupPicker;
@@ -30,6 +37,13 @@ public final class Navigator implements AutoCloseable {
     }
 
     Navigator(AppContext context, Stage stage, BackupController.FilePicker backupPicker) {
+        this(context, stage, backupPicker, PasswordClipboard::system, site -> java.awt.Desktop.getDesktop().browse(site));
+    }
+
+    Navigator(AppContext context, Stage stage, BackupController.FilePicker backupPicker,
+              Supplier<PasswordClipboard> clipboard, Browser browser) {
+        this.clipboard = clipboard;
+        this.browser = browser;
         this.context = context;
         this.stage = stage;
         this.backupPicker = backupPicker;
@@ -38,6 +52,7 @@ public final class Navigator implements AutoCloseable {
     BackupController.FilePicker backupPicker() { return backupPicker; }
 
     public void start() {
+        Appearance.loadFonts();
         var bounds = Screen.getPrimary().getVisualBounds();
         stage.setTitle("SHADOW VAULT");
         stage.setMinWidth(Math.min(1024, bounds.getWidth()));
@@ -104,7 +119,7 @@ public final class Navigator implements AutoCloseable {
     void unlock(Session session) {
         if (!context.auth.isCurrent(session)) return;
         dispose.run();
-        var vault = new VaultController(context, this, session);
+        var vault = new VaultController(context, this, session, clipboard.get(), browser);
         dispose = vault::close;
         show("vault", vault);
         if (context.auth.isCurrent(session)) vault.welcome();
@@ -136,7 +151,11 @@ public final class Navigator implements AutoCloseable {
             var preferences = context.preferences.current();
             Appearance.apply(root, preferences);
             scene.setFill(javafx.scene.paint.Color.web(switch (preferences.theme()) {
-                case AURORA -> "#0B111B";
+                case AURORA, OBSIDIAN -> "#161B21";
+                case MIDNIGHT -> "#0D162A";
+                case GRAPHITE -> "#232426";
+                case EMERALD -> "#10221F";
+                case PEARL -> "#FFFFFF";
                 case DUSK -> "#13101C";
                 case GLACIER -> "#EFF4FC";
                 case SOLSTICE -> "#F8F3ED";

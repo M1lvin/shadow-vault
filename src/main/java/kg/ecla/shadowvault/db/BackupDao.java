@@ -4,8 +4,13 @@ import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.DriverManager;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HexFormat;
 import java.util.List;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
@@ -31,6 +36,9 @@ public final class BackupDao {
         public Path rollbackFile() { return rollbackFile; }
     }
 
+    public record Preview(Path file, long size, Instant modified, String fingerprint) {}
+
+    private static final String RECOVERY_PREFIX = "before-restore-";
     private final Database db;
     private final InstalledCheck installedCheck;
 
@@ -55,10 +63,14 @@ public final class BackupDao {
             db.requireAvailable();
             requireSession.run();
             Path destination = externalFile(selected);
+            if (destination.getParent().equals(db.vaultFile().toRealPath().getParent())
+                    && destination.getFileName().toString().toLowerCase(java.util.Locale.ROOT).startsWith(RECOVERY_PREFIX)) {
+                throw new IOException("Keep the previous vault separate from manual backups.");
+            }
             requireNoSidecars(destination);
             Path staged = Files.createTempFile(destination.getParent(), ".shadow-vault-backup-", ".tmp");
             try {
-                try (var c = DriverManager.getConnection("jdbc:sqlite:" + db.vaultFile().toUri());
+                try (var c = db.connectExisting();
                      var ps = c.prepareStatement("VACUUM INTO ?")) {
                     ps.setString(1, staged.toString());
                     ps.execute();
@@ -75,12 +87,45 @@ public final class BackupDao {
         }
     }
 
-    public long restore(Path selected, Runnable requireSession, Runnable invalidateSession)
-            throws IOException, SQLException {
+    /** Validate a private copy. Confirmation is tied to the exact bytes that passed inspection. */
+    public Preview inspect(Path selected, Runnable requireSession) throws IOException, SQLException {
         synchronized (db) {
             db.requireAvailable();
             requireSession.run();
             Path source = externalFile(selected);
+            requireNoSidecars(source);
+            Path staged = Files.createTempFile(db.vaultFile().getParent(), ".shadow-vault-check-", ".tmp");
+            try {
+                Files.copy(source, staged, REPLACE_EXISTING);
+                requireNoSidecars(source);
+                SnapshotValidator.check(staged);
+                var preview = new Preview(source, Files.size(staged),
+                        Files.getLastModifiedTime(source, NOFOLLOW_LINKS).toInstant(), fingerprint(staged));
+                requireSession.run();
+                return preview;
+            } finally {
+                removeTemporary(staged);
+            }
+        }
+    }
+
+    private static String fingerprint(Path file) throws IOException {
+        try (var in = Files.newInputStream(file)) {
+            var hash = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[65536];
+            for (int n; (n = in.read(buffer)) >= 0;) hash.update(buffer, 0, n);
+            return HexFormat.of().formatHex(hash.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException("Cannot verify the selected backup.", e);
+        }
+    }
+
+    public long restore(Preview selected, Runnable requireSession, Runnable invalidateSession)
+            throws IOException, SQLException {
+        synchronized (db) {
+            db.requireAvailable();
+            requireSession.run();
+            Path source = externalFile(selected.file());
             requireNoSidecars(source);
             Path live = db.vaultFile().toRealPath();
             requireNoSidecars(live);
@@ -90,13 +135,18 @@ public final class BackupDao {
             try {
                 Files.copy(source, incoming, REPLACE_EXISTING);
                 requireNoSidecars(source);
+                if (Files.size(incoming) != selected.size() || !fingerprint(incoming).equals(selected.fingerprint())) {
+                    throw new IOException("Backup changed after inspection.");
+                }
                 SnapshotValidator.check(incoming);
                 force(incoming);
 
                 // Every application connection is closed while the Database monitor and file lock are held.
-                rollback = Files.createTempFile(live.getParent(), ".shadow-vault-rollback-", ".bak");
+                String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("uuuuMMdd-HHmmss"));
+                rollback = Files.createTempFile(live.getParent(), RECOVERY_PREFIX + stamp + "-", ".db");
                 Files.copy(live, rollback, REPLACE_EXISTING);
                 force(rollback);
+                if (Files.mismatch(live, rollback) != -1) throw new IOException("Could not save the previous vault.");
                 requireSession.run();
                 try {
                     atomicReplace(incoming, live);
@@ -106,6 +156,7 @@ public final class BackupDao {
                 try {
                     long lockedUntil = installedCheck.check(live);
                     invalidateSession.run();
+                    keepRollback = true;
                     return lockedUntil;
                 } catch (IOException | SQLException | RuntimeException failure) {
                     try {
@@ -133,18 +184,19 @@ public final class BackupDao {
             throw new IOException("Choose a regular file.");
         }
         Path live = db.vaultFile().toRealPath();
+        Path profile = db.vaultFile().getParent().toRealPath();
+        if ((path.getParent().equals(live.getParent()) || path.getParent().equals(profile))
+                && ProfileFiles.reserved(path.getFileName().toString())) {
+            throw new IOException("Choose a file separate from profile and recovery files.");
+        }
         for (String suffix : List.of("", ".lock", "-journal", "-wal", "-shm")) {
             Path reserved = live.resolveSibling(live.getFileName() + suffix);
-            Path alias = db.vaultFile().getParent().toRealPath().resolve(db.vaultFile().getFileName() + suffix);
+            Path alias = profile.resolve(db.vaultFile().getFileName() + suffix);
             if (path.equals(reserved) || path.equals(alias)
                     || Files.exists(path) && Files.exists(reserved) && Files.isSameFile(path, reserved)
                     || Files.exists(path) && Files.exists(alias) && Files.isSameFile(path, alias)) {
                 throw new IOException("Choose a file separate from the working vault.");
             }
-        }
-        if (path.getParent().equals(live.getParent())
-                && path.getFileName().toString().startsWith(".shadow-vault-")) {
-            throw new IOException("Choose a file outside the restore staging area.");
         }
         return path;
     }

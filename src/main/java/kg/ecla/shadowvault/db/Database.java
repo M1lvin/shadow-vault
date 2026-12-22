@@ -42,10 +42,12 @@ public final class Database implements AutoCloseable {
                 throw new AlreadyOpen();
             }
             lockChannel = channel;
+            boolean fresh = Files.notExists(file, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+            if (!fresh && Files.size(file) == 0) throw new SQLException("Empty vault file.");
             transaction(c -> {
                 SchemaMigrator.migrate(c);
                 return null;
-            });
+            }, fresh);
         } catch (IOException | SQLException | RuntimeException e) {
             lockChannel = null;
             try { channel.close(); } catch (IOException other) { e.addSuppressed(other); }
@@ -53,10 +55,19 @@ public final class Database implements AutoCloseable {
         }
     }
 
+    // Only the first open of a new vault may create a file.
+    Connection connectExisting() throws SQLException {
+        requireAvailable();
+        return DriverManager.getConnection("jdbc:sqlite:" + file.toUri() + "?mode=rw");
+    }
+
     // DAOs borrow the connection only for the duration of this callback.
     public synchronized <T> T transaction(Work<T> work) throws SQLException {
-        requireAvailable();
-        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + file.toUri())) {
+        return transaction(work, false);
+    }
+
+    private <T> T transaction(Work<T> work, boolean fresh) throws SQLException {
+        try (Connection c = fresh ? DriverManager.getConnection("jdbc:sqlite:" + file.toUri()) : connectExisting()) {
             execute(c, "PRAGMA busy_timeout = 5000");
             execute(c, "PRAGMA foreign_keys = ON");
             try (var ps = c.prepareStatement("PRAGMA journal_mode = DELETE");

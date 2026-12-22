@@ -23,14 +23,16 @@ final class PreferencesController {
     @FXML private StackPane setupHeader;
     @FXML private HBox stepProgress, settingsHeading, settingsTabs;
     @FXML private Label stepTitle, preferencesStep, preferencesStatus, presetLengthLabel, accentName;
-    @FXML private HBox themeChoices, swatches, avatars, previewRow;
+    @FXML private FlowPane themeChoices;
+    @FXML private ComboBox<Integer> textSize;
+    @FXML private HBox swatches, avatars, previewRow;
     @FXML private Label previewBadge, previewAddress, previewTag, setupSummary;
     @FXML private ComboBox<Motion> motionStyle;
     @FXML private ComboBox<Density> density;
     @FXML private ComboBox<Home> startPage;
     @FXML private ComboBox<Sort> defaultSort;
     @FXML private ComboBox<Integer> idleTime, clipboardTime, revealTime;
-    @FXML private CheckBox rounded, landscape, liveScenery, largeText, previewDetails, showWebsites, showCounts, hideOwner,
+    @FXML private CheckBox rounded, landscape, liveScenery, showColumns, previewDetails, showWebsites, showCounts, hideOwner,
             minimizeLock, presetUpper, presetLower, presetDigits, presetSymbols;
     @FXML private Slider presetLength;
     @FXML private Button resetPreferences, styleTab, workspaceTab, privacyTab, generatorTab, savePreferences, cancelPreferences,
@@ -67,6 +69,7 @@ final class PreferencesController {
         tabs.forEach(tab -> tab.setOnAction(e -> page(tabs.indexOf(tab))));
         Appearance.options(motionStyle, Motion.values(), "");
         Appearance.options(density, Density.values(), "");
+        Appearance.options(textSize, new Integer[]{13, 14, 15, 16, 17}, " px");
         Appearance.options(startPage, Home.values(), "");
         Appearance.options(defaultSort, Sort.values(), "");
         Appearance.options(idleTime, Preferences.LOCK_TIMES.toArray(Integer[]::new), " min");
@@ -74,7 +77,7 @@ final class PreferencesController {
         Appearance.options(revealTime, Preferences.REVEAL_TIMES.toArray(Integer[]::new), " sec");
         for (var value : Theme.values()) {
             var art = new Landscape(Landscape.Size.SWATCH, value, true);
-            art.setPrefSize(143, 65);
+            art.setPrefSize(106, 38);
             var tile = choice(themeChoices, value, () -> theme = value);
             tile.setContentDisplay(ContentDisplay.TOP);
             var selected = new StackPane(Glyph.CHECK.icon());
@@ -84,7 +87,7 @@ final class PreferencesController {
             tile.setGraphic(new StackPane(art, selected));
             tile.setText(Appearance.label(value));
             tile.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(tile, Priority.ALWAYS);
+            tile.setPrefWidth(124);
         }
         for (var value : Accent.values()) choice(swatches, value, () -> accent = value);
         for (var value : Avatar.values()) {
@@ -94,7 +97,7 @@ final class PreferencesController {
         presetLength.valueProperty().addListener((_, _, v) -> presetLengthLabel.setText(v.intValue() + ""));
         ItemCells.itemBadge(previewBadge, "Design archive", false);
         ItemCells.tag(previewTag, new Category(2, "Work"), kg.ecla.shadowvault.model.CategoryStyle.DEFAULT);
-        for (var box : List.of(rounded, largeText, landscape, liveScenery, previewDetails, showWebsites, showCounts,
+        for (var box : List.of(rounded, showColumns, landscape, liveScenery, previewDetails, showWebsites, showCounts,
                 minimizeLock, hideOwner)) box.getStyleClass().add("switch");
         fill(store.current());
         if (firstRun) startPage.setValue(Home.DASHBOARD);
@@ -102,9 +105,10 @@ final class PreferencesController {
         boxes().values().forEach(box -> box.setOnAction(e -> {
             if (box.isSelected()) hint();
         }));
-        for (var box : List.of(rounded, largeText, landscape, liveScenery, hideOwner, showCounts, showWebsites)) {
+        for (var box : List.of(rounded, showColumns, landscape, liveScenery, hideOwner, showCounts, showWebsites)) {
             box.setOnAction(e -> update());
         }
+        textSize.setOnAction(_ -> update());
         density.setOnAction(e -> update());
         motionStyle.setOnAction(e -> { update(); animate(); });
     }
@@ -159,7 +163,7 @@ final class PreferencesController {
         };
     }
 
-    private Button choice(HBox row, Enum<?> value, Runnable pick) {
+    private Button choice(Pane row, Enum<?> value, Runnable pick) {
         var button = new Button();
         button.setUserData(value);
         button.setId("pick" + value.name());
@@ -187,7 +191,8 @@ final class PreferencesController {
         rounded.setSelected(p.rounded());
         landscape.setSelected(p.landscape());
         liveScenery.setSelected(p.liveScenery());
-        largeText.setSelected(p.largeText());
+        textSize.setValue(p.textSize());
+        showColumns.setSelected(p.showColumns());
         previewDetails.setSelected(p.preview());
         showWebsites.setSelected(p.showWebsites());
         showCounts.setSelected(p.showCounts());
@@ -214,7 +219,7 @@ final class PreferencesController {
             groups.addAll(store.current().groups());
         }
         return new Preferences(theme, accent, motionStyle.getValue(), rounded.isSelected(), landscape.isSelected(), liveScenery.isSelected(),
-                density.getValue(), largeText.isSelected(), startPage.getValue(), defaultSort.getValue(),
+                density.getValue(), textSize.getValue(), showColumns.isSelected(), startPage.getValue(), defaultSort.getValue(),
                 previewDetails.isSelected(), showWebsites.isSelected(), showCounts.isSelected(), hideOwner.isSelected(),
                 avatar, idleTime.getValue(), minimizeLock.isSelected(), clipboardTime.getValue(), revealTime.getValue(),
                 (int) Math.round(presetLength.getValue()), groups);

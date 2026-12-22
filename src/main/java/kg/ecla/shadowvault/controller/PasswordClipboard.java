@@ -3,6 +3,7 @@ package kg.ecla.shadowvault.controller;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.function.IntConsumer;
 import javafx.animation.PauseTransition;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -24,6 +25,9 @@ final class PasswordClipboard implements AutoCloseable {
     private final Port port;
     private final Scheduler scheduler;
     private Lease lease;
+    private IntConsumer countdown = _ -> {};
+
+    void onCountdown(IntConsumer listener) { countdown = listener; }
     private int seconds = 20;
 
     PasswordClipboard(Port port, Scheduler scheduler) {
@@ -32,7 +36,11 @@ final class PasswordClipboard implements AutoCloseable {
     }
 
     static PasswordClipboard system() {
-        return new PasswordClipboard(new SystemPort(), (seconds, work) -> {
+        return timed(new SystemPort());
+    }
+
+    static PasswordClipboard timed(Port port) {
+        return new PasswordClipboard(port, (seconds, work) -> {
             var pause = new PauseTransition(Duration.seconds(seconds));
             pause.setOnFinished(e -> work.run());
             pause.play();
@@ -52,6 +60,7 @@ final class PasswordClipboard implements AutoCloseable {
         if (lease != null) lease.release();
         lease = next;
         next.cancel = scheduler.after(seconds, () -> expire(next));
+        countdown.accept(seconds);
         return "Copied. Clears in " + seconds + " seconds if unchanged.";
     }
 
@@ -64,6 +73,7 @@ final class PasswordClipboard implements AutoCloseable {
             // Clipboard access can fail when another application has it open.
         } finally {
             expected.release();
+            countdown.accept(0);
         }
     }
 

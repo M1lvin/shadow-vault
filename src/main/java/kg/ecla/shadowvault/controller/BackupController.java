@@ -1,6 +1,9 @@
 package kg.ecla.shadowvault.controller;
 
 import java.nio.file.Path;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.function.Consumer;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -19,7 +22,8 @@ final class BackupController implements AutoCloseable {
         Path choose(Window owner, boolean saving);
     }
 
-    @FXML private Label backupStatus, restoreName;
+    @FXML private Label backupStatus, restoreName, restoreInfo;
+    @FXML private javafx.scene.layout.HBox backupActions;
     @FXML private Button createBackup, chooseRestore, closeBackup, cancelRestore, confirmRestore;
     @FXML private VBox restoreConfirmation;
     private final Tasks tasks;
@@ -29,7 +33,7 @@ final class BackupController implements AutoCloseable {
     private final Runnable dismiss;
     private final Consumer<AuthService.Status> restored;
     private final Consumer<BackupDao.RecoveryRequired> recoveryRequired;
-    private Path selected;
+    private BackupDao.Preview selected;
     private boolean busy, choosing;
 
     BackupController(Tasks tasks, BackupService service, Session session, FilePicker picker, Runnable dismiss,
@@ -55,7 +59,11 @@ final class BackupController implements AutoCloseable {
 
     boolean busy() { return busy || choosing; }
 
-    void focus() { createBackup.requestFocus(); }
+    void focus() {
+        backupStatus.managedProperty().bind(backupStatus.textProperty().isNotEmpty());
+        closeBackup.getParent().managedProperty().bind(closeBackup.visibleProperty());
+        createBackup.requestFocus();
+    }
 
     @FXML private void create() {
         Path target = choose(true);
@@ -77,11 +85,23 @@ final class BackupController implements AutoCloseable {
     @FXML private void restore() {
         Path source = choose(false);
         if (source == null) return;
-        selected = source;
-        status("", false);
-        showConfirmation(true);
-        restoreName.setText(source.getFileName().toString());
-        cancelRestore.requestFocus();
+        working(true);
+        status("Checking the selected backup…", false);
+        tasks.run(() -> service.inspect(session, source), preview -> {
+            selected = preview;
+            working(false);
+            restoreName.setText(preview.file().getFileName().toString());
+            String date = DateTimeFormatter.ofPattern("d MMM uuuu, HH:mm", Locale.ENGLISH)
+                    .withZone(ZoneId.systemDefault()).format(preview.modified());
+            restoreInfo.setText(String.format(Locale.ENGLISH, "Modified %s  ·  %,d bytes", date, preview.size()));
+            status("", false);
+            showConfirmation(true);
+            cancelRestore.requestFocus();
+        }, _ -> {
+            working(false);
+            status("Cannot read a valid vault backup. Choose another file.", true);
+            chooseRestore.requestFocus();
+        });
     }
 
     private Path choose(boolean saving) {
@@ -97,7 +117,7 @@ final class BackupController implements AutoCloseable {
     }
 
     @FXML private void confirm() {
-        Path source = selected;
+        var source = selected;
         if (source == null || busy) return;
         working(true);
         status("Checking and restoring the backup…", false);
@@ -106,9 +126,9 @@ final class BackupController implements AutoCloseable {
                 recoveryRequired.accept(recovery);
                 return;
             }
+            selected = null;
             working(false);
             showConfirmation(false);
-            selected = null;
             chooseRestore.requestFocus();
             status("Restore failed. Your previous vault is still in use. Check the backup file and available space.", true);
         });
@@ -130,6 +150,16 @@ final class BackupController implements AutoCloseable {
     private void showConfirmation(boolean visible) {
         restoreConfirmation.setVisible(visible);
         restoreConfirmation.setManaged(visible);
+        backupActions.setVisible(!visible);
+        backupActions.setManaged(!visible);
+        closeBackup.setVisible(!visible);
+        closeBackup.setManaged(!visible);
+        closeBackup.setCancelButton(!visible);
+        cancelRestore.setCancelButton(visible);
+        if (!visible) {
+            restoreName.setText("");
+            restoreInfo.setText("");
+        }
         createBackup.setDisable(visible);
         chooseRestore.setDisable(visible);
     }

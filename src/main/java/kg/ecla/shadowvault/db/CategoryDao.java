@@ -8,6 +8,11 @@ import kg.ecla.shadowvault.model.Category;
 import kg.ecla.shadowvault.model.CategorySummary;
 
 public final class CategoryDao {
+    static int checkedId(long id) throws SQLException {
+        if (id <= 0 || id > Integer.MAX_VALUE) throw new SQLException("Unsupported category ID.");
+        return (int) id;
+    }
+
     public List<CategorySummary> summaries(Connection c) throws SQLException {
         var result = new ArrayList<CategorySummary>();
         try (var ps = c.prepareStatement("""
@@ -17,7 +22,7 @@ public final class CategoryDao {
                 GROUP BY c.id ORDER BY c.id
                 """); var rs = ps.executeQuery()) {
             while (rs.next()) {
-                var category = new Category(rs.getInt("id"), rs.getString("name"));
+                var category = new Category(checkedId(rs.getLong("id")), rs.getString("name"));
                 String description = rs.getString("description");
                 boolean legacyDefault = description == null &&
                         (category.id() == 4 && category.name().equals("Finance")
@@ -42,7 +47,7 @@ public final class CategoryDao {
             ps.setString(2, description);
             try (var rs = ps.executeQuery()) {
                 if (!rs.next()) throw new SQLException("Category was not created.");
-                return new Category(rs.getInt(1), name);
+                return new Category(checkedId(rs.getLong(1)), name);
             }
         }
     }

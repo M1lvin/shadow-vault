@@ -163,6 +163,40 @@ final class Landscape extends Region {
         }
     }
 
+    // Leave the title area quiet. All curves are resampled at the current window size.
+    private static void contours(GraphicsContext g, double w, double h, Color[] c) {
+        g.setFill(gradient(false, c[7], c[5]));
+        g.fillRect(0, 0, w, h);
+        double x = w * .78, y = h * .37, radius = h * .17;
+        g.setFill(new RadialGradient(0, 0, x, y, h * 1.4, false, CycleMethod.NO_CYCLE,
+                new Stop(0, c[2].deriveColor(0, 1, 1, .38)), new Stop(1, Color.TRANSPARENT)));
+        g.fillRect(0, 0, w, h);
+        g.setFill(c[3]);
+        g.fillOval(x-radius, y-radius, radius*2, radius*2);
+        g.setLineWidth(.85);
+        for (int i = 0; i < 32; i++) {
+            double t = i / 31.0;
+            g.beginPath();
+            g.moveTo(0, h * .95);
+            g.bezierCurveTo(w*.4, h*(1.4-t), w*.48, h*(.3+t), w*.61, h*(.65+.5*t));
+            g.bezierCurveTo(w*.73, h*(.98+.4*t), w*.71, h*(.22+1.2*t), w*.84, h*(.41+.34*t));
+            g.bezierCurveTo(w*.92, h*(.56+.25*t), w*.95, h*(.06+.21*t), w, h*(.12+.51*t));
+            if (i == 0) {
+                g.lineTo(w, h);
+                g.lineTo(0, h);
+                g.closePath();
+                g.setFill(c[7]);
+                g.fill();
+            } else {
+                g.setStroke(c[2].deriveColor(0, 1, 1, .56-.44*t));
+                g.stroke();
+            }
+        }
+        g.setFill(new LinearGradient(0, 0, 1, 0, true, CycleMethod.NO_CYCLE,
+                new Stop(0, c[7]), new Stop(.36, c[7]), new Stop(.74, Color.TRANSPARENT)));
+        g.fillRect(0, 0, w, h);
+    }
+
     @Override protected void layoutChildren() {
         double w = getWidth(), h = getHeight();
         if (w < 1 || h < 1 || (lastWidth == w && lastHeight == h)) return;
@@ -178,15 +212,23 @@ final class Landscape extends Region {
         var g = canvas.getGraphicsContext2D();
         var random = new Random(9172);
         String[] palette = switch (theme) {
+            case OBSIDIAN -> new String[]{"#0D1018","#343B50","#B6BDD5","#F9FCFF","#566070","#333D52","#222B39","#10141D"};
+            case MIDNIGHT -> new String[]{"#06133B","#1F4197","#84C8FF","#FAFAFF","#506BC1","#304993","#172F6B","#0B1533"};
+            case GRAPHITE -> new String[]{"#1E2027","#585E65","#CCCFD2","#FFF3D7","#746F71","#585257","#343640","#191C24"};
+            case PEARL -> new String[]{"#123831","#317263","#B6E6D4","#F4FFE7","#5D9D8D","#326559","#244F49","#123831"};
+            case EMERALD -> new String[]{"#092923","#0B6457","#84E7BA","#D2FFE7","#318672","#1C6758","#10483B","#0B2F29"};
             case AURORA -> new String[]{"#081A35", "#217884", "#A7F4D7", "#ECFFE1", "#347F86", "#185164", "#11364B", "#091E31"};
             case DUSK -> new String[]{"#1E163E", "#765993", "#F69BA3", "#FFE4C7", "#9C6494", "#603E77", "#372753", "#191431"};
             case GLACIER -> new String[]{"#224578", "#579BDD", "#D9F4FF", "#FFFFFF", "#8EBEE2", "#4278AE", "#254678", "#122443"};
             case SOLSTICE -> new String[]{"#632E52", "#DD6254", "#FFCF79", "#FFF7D7", "#D86B47", "#A5453B", "#62293A", "#301A31"};
         };
         Color[] c = java.util.Arrays.stream(palette).map(Color::web).toArray(Color[]::new);
-        boolean banner = size == Size.BANNER;
-        double sunX = w * (banner ? 0.52 : 0.54), sunY = h * (banner ? 0.43 : 0.40);
-        double radiusSun = Math.min(w, h) * (banner ? 0.21 : 0.106);
+        if (size == Size.BANNER) {
+            contours(g, w, h, c);
+            return;
+        }
+        double sunX = w * .54, sunY = h * .40;
+        double radiusSun = Math.min(w, h) * .106;
         g.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
                 new Stop(0, c[0]), new Stop(0.31, c[1]), new Stop(0.57, c[2]), new Stop(1, c[7])));
         g.fillRect(0, 0, w, h);
@@ -257,18 +299,13 @@ final class Landscape extends Region {
             for (double x = 0; x <= width; x += 2) g.lineTo(x, bank(x / width, h));
             g.lineTo(width, h);
             g.fill();
-            for (double x = 0; x < width * .90; x += 3 + random.nextDouble() * (banner ? 6 : 12)) {
+            for (double x = 0; x < width * .90; x += 3 + random.nextDouble() * 12) {
                 double height = (1 - x / width) * (.035 + .145 * random.nextDouble()) * h;
                 pine(g, x, bank(x / width, h) + 2, height);
             }
             g.restore();
         }
-        if (banner) {
-            g.setFill(new LinearGradient(0, 0, 1, 0, true, CycleMethod.NO_CYCLE, new Stop(0, c[7]),
-                    new Stop(.22, c[7].deriveColor(0, 1, 1, .91)), new Stop(.52, Color.TRANSPARENT),
-                    new Stop(.62, Color.TRANSPARENT), new Stop(1, c[7].deriveColor(0, 1, 1, .90))));
-            g.fillRect(0, 0, w, h);
-        } else if (size == Size.POSTER) {
+        if (size == Size.POSTER) {
             g.setFill(gradient(true, Color.TRANSPARENT, c[7]));
             g.fillRect(0, h * .60, w, h * .40);
         }

@@ -22,11 +22,18 @@
                 </VBox>
             </HBox>
             <VBox fx:id="credentials" spacing="12">
-                <VBox spacing="5">
-                    <Label fx:id="websiteLabel" text="Website" styleClass="muted"/>
+                <VBox spacing="4" styleClass="detail-field">
+                    <HBox alignment="CENTER_LEFT">
+                        <Label fx:id="websiteLabel" text="Website" styleClass="muted"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="openWebsite" accessibleText="Open website" onAction="#openWebsite" styleClass="link-button">
+                            <tooltip><Tooltip text="Open website in your browser"/></tooltip>
+                        </Button>
+                        <Button fx:id="copyWebsite" accessibleText="Copy website" styleClass="link-button" onAction="#copyWebsite"/>
+                    </HBox>
                     <Label fx:id="website" wrapText="true" minHeight="-Infinity"/>
                 </VBox>
-                <VBox spacing="5">
+                <VBox spacing="4" styleClass="detail-field">
                     <HBox alignment="CENTER_LEFT">
                         <Label fx:id="loginLabel" text="Login" styleClass="muted"/>
                         <Region HBox.hgrow="ALWAYS"/>
@@ -34,7 +41,7 @@
                     </HBox>
                     <Label fx:id="login" wrapText="true" minHeight="-Infinity"/>
                 </VBox>
-                <VBox spacing="5">
+                <VBox spacing="4" styleClass="detail-field">
                     <HBox alignment="CENTER_LEFT">
                         <Label fx:id="passwordLabel" text="Password" styleClass="muted"/>
                         <Region HBox.hgrow="ALWAYS"/>

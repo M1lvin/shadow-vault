@@ -23,6 +23,7 @@ import javafx.stage.Stage;
 import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.model.Category;
 import kg.ecla.shadowvault.model.DashboardLayout;
+import kg.ecla.shadowvault.model.DashboardDraft.Preset;
 import kg.ecla.shadowvault.model.DashboardLayout.Block;
 import kg.ecla.shadowvault.model.EntryType;
 import kg.ecla.shadowvault.model.Item;
@@ -40,6 +41,24 @@ class FxScenarioIT {
     private Stage stage;
     private AppContext context;
     private Navigator navigator;
+    private DemoClipboard demoClipboard;
+    private final java.util.concurrent.atomic.AtomicReference<java.net.URI> openedSite =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    private static final class DemoClipboard implements PasswordClipboard.Port {
+        private String value, marker;
+        private int copies;
+        @Override public boolean put(String text, String token) {
+            value = text;
+            marker = token;
+            copies++;
+            return true;
+        }
+        @Override public boolean owns(String text, String token) {
+            return text.equals(value) && token.equals(marker);
+        }
+        @Override public void clear() { value = marker = null; }
+    }
 
     @BeforeAll static void startToolkit() throws Exception {
         CountDownLatch ready = new CountDownLatch(1);
@@ -78,7 +97,9 @@ class FxScenarioIT {
         context = new AppContext(vaultDirectory.resolve("vault.db"), Clock.systemDefaultZone());
         fx(() -> {
             stage = new Stage();
-            navigator = new Navigator(context, stage, picker);
+            navigator = new Navigator(context, stage, picker,
+                    () -> demoClipboard == null ? PasswordClipboard.system() : PasswordClipboard.timed(demoClipboard),
+                    openedSite::set);
             navigator.start();
             return null;
         });
@@ -302,13 +323,7 @@ class FxScenarioIT {
     }
 
     @Test void categoriesAndSecureNotes() throws Exception {
-        open();
-        type("username", "Demo");
-        type("password", "temporary test phrase");
-        type("confirmation", "temporary test phrase");
-        press("submit");
-        until("sign in", () -> node("confirmGroup") != null && !node("confirmGroup").isVisible());
-        signIn();
+        registerAndSignIn();
         press("addCategory");
         until("new category form from the sidebar", () -> node("name") instanceof TextField);
         type("name", " Work ");
@@ -354,13 +369,14 @@ class FxScenarioIT {
         snapshot("note-editor");
         press("save");
         waitForNote("Packing list");
-        assertTrue(fx(() -> body.equals(label("note"))));
+        assertTrue(fx(() -> body.substring(2).equals(label("note"))));
         assertFalse(fx(() -> node("credentials").isVisible()));
         type("search", "north gate");
         waitForItems(0);
         type("search", "packing");
         waitForNote("Packing list");
         press("edit");
+        assertTrue(fx(() -> body.equals(((TextArea) node("note")).getText())));
         String revised = body + "\nCheck the weather before leaving.  ";
         type("title", "Field visit checklist");
         type("note", revised);
@@ -422,7 +438,11 @@ class FxScenarioIT {
         signIn();
         press("notes");
         waitForNote("Field visit checklist");
-        assertTrue(fx(() -> revised.equals(label("note"))));
+        assertTrue(fx(() -> revised.substring(2).equals(label("note"))));
+        press("edit");
+        assertTrue(fx(() -> revised.equals(((TextArea) node("note")).getText())));
+        press("cancel");
+        waitForNote("Field visit checklist");
         assertEquals("Uncategorized", fx(() -> label("category")));
         fx(() -> {
             stage.setWidth(1024);
@@ -595,6 +615,62 @@ class FxScenarioIT {
         });
     }
 
+    @Test void previewIsReadOnlyAndHistoryBelongsToOneDraft() throws Exception {
+        setup(false);
+        for (int i = 0; i < 4; i++) press("savePreferences");
+        until("dashboard ready", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
+        press("customizeDashboard");
+        assertTrue(fx(() -> node("undoLayout").isDisabled() && node("redoLayout").isDisabled()));
+        press("presetFOCUS");
+        assertNull(fx(() -> node("blockSECURITY")));
+        press("hideACTIONS");
+        key("cancelLayout", KeyCode.Z, true);
+        assertNotNull(fx(() -> node("blockACTIONS")));
+        key("cancelLayout", KeyCode.Y, true);
+        assertNull(fx(() -> node("blockACTIONS")));
+        press("undoLayout");
+        press("presetORGANIZE");
+        assertTrue(fx(() -> node("redoLayout").isDisabled()));
+        press("resetLayout");
+        press("undoLayout");
+        press("redoLayout");
+        assertTrue(fx(() -> node("presetCLASSIC").getStyleClass().contains("chosen")));
+        press("undoLayout");
+        press("previewLayout");
+        until("draft preview", () -> node("categoryRows") != null && node("layoutPreview").isVisible());
+        assertTrue(fx(() -> node("dashLock").isDisabled() && node("dashLogin").isDisabled()
+                && node("board").isMouseTransparent()));
+        assertEquals(DashboardLayout.DEFAULT, context.dashboard.current());
+        assertFalse(Files.exists(temp.resolve("vault/.dashboard-v1")));
+        key("previewLayout", KeyCode.ESCAPE);
+        assertTrue(fx(() -> node("layoutScroll").isVisible() && !node("layoutPreview").isVisible()));
+        press("previewLayout");
+        press("cancelLayout");
+        assertTrue(fx(() -> node("securityPanel") != null && !node("dashLogin").isDisabled()
+                && !node("board").isMouseTransparent()));
+        press("customizeDashboard");
+        assertTrue(fx(() -> node("undoLayout").isDisabled()));
+        press("presetFOCUS");
+        press("previewLayout");
+        press("saveLayout");
+        until("preset saved", () -> node("layoutEditor") == null && node("actionsPanel") != null);
+        assertEquals(Preset.FOCUS.layout(), context.dashboard.current());
+        assertNull(fx(() -> node("metrics")));
+        assertFalse(fx(() -> node("dashLock").isDisabled()));
+        press("customizeDashboard");
+        press("presetSECURITY");
+        press("previewLayout");
+        assertEquals("Checks on save", fx(() -> label("clearTotal")));
+        key("previewLayout", KeyCode.L, true);
+        until("locked in preview", () -> node("submit") != null && node("layoutEditor") == null);
+        assertEquals(Preset.FOCUS.layout(), context.dashboard.current());
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        press("submit");
+        until("saved board after lock", () -> node("dashLock") != null && !node("dashLock").isDisabled());
+        assertNull(fx(() -> node("securityPanel")));
+    }
+
     @Test void dashboardLayoutEditsAndRestarts() throws Exception {
         setup(false);
         for (int i = 0; i < 4; i++) press("savePreferences");
@@ -635,6 +711,9 @@ class FxScenarioIT {
         dragBlock("addBlockCATEGORIES", "rightSlots", true);
         press("addBlockACTIONS");
         press("earlierRECENT");
+        press("previewLayout");
+        snapshot("dashboard-preview");
+        press("previewLayout");
         press("saveLayout");
         until("saved layout", () -> node("layoutEditor") == null && node("categoryRows") != null);
         var saved = context.dashboard.current();
@@ -685,7 +764,7 @@ class FxScenarioIT {
         until("dashboard", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
         press("openPreferences");
         press("pickGLACIER");
-        toggle("largeText");
+        choose("textSize", 16);
         press("savePreferences");
         until("saved", () -> node("preferencesCard") == null);
         fx(() -> { stage.setWidth(1024); stage.setHeight(700); return null; });
@@ -744,7 +823,7 @@ class FxScenarioIT {
         until("login on dashboard", () -> "Logins, 1".equals(node("loginCard").getAccessibleText()));
         press("seeRecent");
         waitForItems(2);
-        until("recent item", () -> node("detailStar") != null && label("title").equals("Design archive"));
+        until("recent item", () -> node("detailStar") != null && node("title") instanceof Label && label("title").equals("Design archive"));
         press("detailStar");
         until("login starred", () -> node("detailStar").getStyleClass().contains("starred"));
         press("notes");
@@ -797,7 +876,7 @@ class FxScenarioIT {
         press("openPreferences");
         press("pickGLACIER");
         toggle("liveScenery");
-        toggle("largeText");
+        choose("textSize", 16);
         press("privacyTab");
         toggle("hideOwner");
         press("workspaceTab");
@@ -809,9 +888,19 @@ class FxScenarioIT {
         assertEquals("Personal vault", fx(() -> label("welcome")));
         assertTrue(fx(() -> node("dashboardPage").lookupAll(".label").stream()
                 .noneMatch(n -> n instanceof Label l && l.getText() != null && l.getText().contains("archive.example"))));
-        snapshot("dashboard-compact");
+        checkCompactBackupWarning("dashboard-compact");
         key("dashNote", KeyCode.L, true);
         until("dashboard locked", () -> node("submit") != null && node("dashboardPage") == null);
+    }
+
+    private void checkCompactBackupWarning(String screenshot) throws Exception {
+        until("minimum dashboard size", () -> stage.getWidth() <= 1025 && stage.getHeight() <= 701);
+        snapshot(screenshot);
+        assertTrue(fx(() -> {
+            Label warning = (Label) node("backupDate");
+            return warning.isVisible() && warning.getGraphic() != null && !warning.isTextTruncated()
+                    && warning.getText().startsWith("No backup recorded");
+        }), "The compact dashboard must display the full warning and its icon");
     }
 
     @Test void visualDetailsAndRevealCountdown() throws Exception {
@@ -855,14 +944,14 @@ class FxScenarioIT {
             category("category", example.group());
             press("save");
             until("detail updated", () -> node("title") instanceof Label && label("title").equals(example.title()));
-            assertEquals(example.title().substring(0, 1), fx(() -> label("detailBadge")));
+            assertTrue(fx(() -> ((Label) node("detailBadge")).getGraphic() instanceof javafx.scene.shape.SVGPath));
             assertTrue(fx(() -> node("category").getStyleClass().contains(ItemCells.tone(example.group()))));
         }
         waitForItems(6);
         press("detailStar");
         until("first favorite", () -> node("detailStar").getStyleClass().contains("starred"));
         fx(() -> { table().getSelectionModel().select(0); return null; });
-        until("mail selected", () -> node("detailStar") != null && label("title").equals("Alpine mail"));
+        until("mail selected", () -> node("detailStar") != null && node("title") instanceof Label && label("title").equals("Alpine mail"));
         press("detailStar");
         until("second favorite", () -> node("detailStar").getStyleClass().contains("starred"));
         press("dashboard");
@@ -914,7 +1003,7 @@ class FxScenarioIT {
         press("pickGLACIER");
         choose("motionStyle", Motion.OFF);
         choose("density", Density.COMPACT);
-        toggle("largeText");
+        choose("textSize", 16);
         toggle("rounded");
         assertTrue(fx(() -> node("preferencesCard").getStyleClass().contains("glacier")));
         assertFalse(fx(() -> node("preferencesCard").getStyleClass().contains("animated")));
@@ -1206,17 +1295,22 @@ class FxScenarioIT {
         press("openBackup");
         source.set(invalid);
         press("chooseRestore");
-        press("confirmRestore");
-        until("restore rejected", () -> label("backupStatus").startsWith("Restore failed."));
+        until("restore rejected before confirmation", () -> label("backupStatus").startsWith("Cannot read"));
+        assertFalse(fx(() -> node("restoreConfirmation").isVisible()));
         assertNotNull(context.library.current().backup());
         source.set(snapshot);
         press("chooseRestore");
+        until("backup checked", () -> node("restoreConfirmation").isVisible());
+        assertFalse(fx(() -> node("closeBackup").isVisible()));
+        long bytes = Files.size(snapshot);
+        assertTrue(fx(() -> label("restoreInfo").contains(String.format(java.util.Locale.ENGLISH, "%,d bytes", bytes))));
         key("cancelRestore", KeyCode.ESCAPE);
         assertFalse(fx(() -> node("restoreConfirmation").isVisible()));
         press("closeBackup");
         waitForItems(0);
         press("openBackup");
         press("chooseRestore");
+        until("ready to restore", () -> node("restoreConfirmation").isVisible());
         snapshot("backup-restore");
         press("confirmRestore");
         until("sign in after restore", () -> node("submit") != null && node("table") == null);
@@ -1227,7 +1321,159 @@ class FxScenarioIT {
         assertEquals("Fictional test memo", fx(() -> label("note")));
     }
 
-    @Test void passwordToolsPreserveDraftsAndRefreshFindings() throws Exception {
+    private void itemOption(String label) throws Exception {
+        fx(() -> {
+            table().applyCss();
+            table().layout();
+            Node row = table().lookupAll(".table-row-cell").stream()
+                    .filter(n -> n instanceof TableRow<?> r && !r.isEmpty()).findFirst().orElseThrow();
+            fireItemMenu(row, label);
+            return null;
+        });
+    }
+
+    private void fireItemMenu(Node row, String label) {
+        var bounds = row.localToScreen(row.getBoundsInLocal());
+        row.fireEvent(new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+                5, 5, bounds.getMinX() + 5, bounds.getMinY() + 5, false, null));
+        var menu = javafx.stage.Window.getWindows().stream()
+                .filter(ContextMenu.class::isInstance).map(ContextMenu.class::cast)
+                .filter(m -> m.getOwnerWindow() == stage && m.isShowing()).findFirst().orElseThrow();
+        var action = menu.getItems().stream().filter(m -> label.equals(m.getText())).findFirst().orElseThrow();
+        menu.hide();
+        action.fire();
+    }
+
+    private void copyKey(Node target, boolean login) {
+        target.requestFocus();
+        target.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.C, login, true, false, false));
+    }
+
+    @Test void fastActionsAndClipboardCountdown() throws Exception {
+        demoClipboard = new DemoClipboard();
+        registerAndSignIn();
+        press("openPreferences");
+        press("privacyTab");
+        choose("clipboardTime", 5);
+        press("savePreferences");
+        waitForItems(0);
+        press("add");
+        type("title", "Design archive");
+        type("login", "demo@example.test");
+        type("password", "fixture only");
+        type("website", "https://archive.example");
+        press("save");
+        waitForItems(1);
+        until("website button", () -> node("openWebsite") != null && node("openWebsite").isVisible());
+        assertNull(openedSite.get());
+        press("openWebsite");
+        until("browser invoked", () -> openedSite.get() != null);
+        assertEquals(java.net.URI.create("https://archive.example"), openedSite.get());
+        press("detailStar");
+        until("favorite ready", () -> node("detailStar").getStyleClass().contains("starred"));
+        fx(() -> { stage.requestFocus(); copyKey(table(), false); return null; });
+        until("table password copied", () -> demoClipboard.copies == 1 && "fixture only".equals(demoClipboard.value)
+                && node("clipboardCountdown").isVisible());
+        assertEquals(5, context.preferences.current().clipboardSeconds());
+        assertTrue(fx(() -> label("clipboardCountdown").contains("if unchanged")));
+        until("table actions", () -> table().lookupAll(".copy-actions").stream().anyMatch(Node::isVisible));
+        snapshot("p0-quick-copy");
+        itemOption("Copy login");
+        until("row login copied", () -> demoClipboard.copies == 2 && "demo@example.test".equals(demoClipboard.value));
+        press("dashboard");
+        until("dashboard items", () -> node("favoriteTiles") != null && node("favoriteTiles").lookup(".favorite-tile") != null);
+        fx(() -> { copyKey(node("favoriteTiles").lookup(".favorite-tile"), true); return null; });
+        until("favorite login copied", () -> demoClipboard.copies == 3 && "demo@example.test".equals(demoClipboard.value));
+        until("favorite buttons", () -> node("favoriteTiles").lookup(".copy-actions").isVisible());
+        fx(() -> { ((Button) node("favoriteTiles").lookup(".copy-password")).fire(); return null; });
+        until("favorite password copied", () -> demoClipboard.copies == 4 && "fixture only".equals(demoClipboard.value));
+        snapshot("p0-dashboard");
+        fx(() -> { fireItemMenu(node("recentRows").lookup(".recent-row"), "Copy login"); return null; });
+        until("recent login copied", () -> demoClipboard.copies == 5 && "demo@example.test".equals(demoClipboard.value));
+        fx(() -> { copyKey(node("recentRows").lookup(".recent-row"), false); return null; });
+        until("recent password copied", () -> demoClipboard.copies == 6 && "fixture only".equals(demoClipboard.value));
+        assertFalse(fx(() -> node("overlay").isVisible()));
+        until("countdown completes", () -> !node("clipboardCountdown").isManaged() && demoClipboard.value == null);
+        fx(() -> { copyKey(node("recentRows").lookup(".recent-row"), true); return null; });
+        until("copy before lock", () -> demoClipboard.copies == 7);
+        press("logout");
+        until("clipboard cleared on lock", () -> node("submit") != null && demoClipboard.value == null);
+    }
+
+    @Test void redesignedWorkspaceAndCommands() throws Exception {
+        registerAndSignIn();
+        press("add");
+        type("title", "Observatory");
+        type("login", "demo@example.test");
+        type("password", "fixture only");
+        press("save");
+        waitForItems(1);
+        until("item details", () -> node("title") instanceof Label && label("title").equals("Observatory"));
+        assertEquals("O", fx(() -> label("detailBadge")));
+        assertFalse(fx(() -> node("openWebsite").isManaged() || node("copyWebsite").isVisible()));
+        assertNull(openedSite.get());
+        itemOption("Add to favorites");
+        until("starred", () -> node("detailStar") != null && node("detailStar").getStyleClass().contains("starred"));
+        itemOption("Edit");
+        until("edit item", () -> node("title") instanceof TextField);
+        press("cancel");
+        waitForItems(1);
+        itemOption("Delete…");
+        until("confirm delete", () -> node("cancel") != null && node("overlay").isVisible());
+        press("cancel");
+        waitForItems(1);
+        key("sidebarGrip", KeyCode.RIGHT);
+        key("detailGrip", KeyCode.LEFT);
+        press("collapseSidebar");
+        until("store panel choices", () -> context.workspace.current().collapsed());
+        assertEquals(236, context.workspace.current().sidebar());
+        assertEquals(442, context.workspace.current().details());
+        press("openPreferences");
+        for (Theme theme : java.util.List.of(Theme.OBSIDIAN, Theme.MIDNIGHT, Theme.GRAPHITE, Theme.EMERALD, Theme.PEARL)) {
+            press("pick" + theme);
+            assertTrue(fx(() -> node("pick" + theme).getStyleClass().contains("chosen")));
+        }
+        choose("textSize", 15);
+        press("workspaceTab");
+        toggle("showColumns");
+        press("savePreferences");
+        until("theme saved", () -> node("preferencesCard") == null && context.preferences.current().theme() == Theme.PEARL);
+        close();
+        open();
+        signIn();
+        waitForItems(1);
+        until("collapsed on restart", () -> !node("wordmark").isManaged() && node("detailStar") != null
+                && table().getColumns().size() == 3);
+        assertEquals(15, context.preferences.current().textSize());
+        assertTrue(fx(() -> ((Button) node("showStars")).getText().isEmpty()));
+        snapshot("pearl-columns");
+        key("search", KeyCode.B, true);
+        until("expanded", () -> node("wordmark").isManaged());
+        press("dashboard");
+        until("dashboard search", () -> node("dashSearch") != null && !node("dashLogin").isDisabled());
+        snapshot("pearl-dashboard");
+        fx(() -> { stage.setWidth(1024); stage.setHeight(700); return null; });
+        checkCompactBackupWarning("pearl-compact");
+        fx(() -> { stage.setWidth(1280); stage.setHeight(800); return null; });
+        type("dashSearch", "observ");
+        waitForItems(1);
+        assertEquals("observ", fx(() -> ((TextField) node("search")).getText()));
+        key("search", KeyCode.K, true);
+        type("actionSearch", "observatory");
+        until("result by title", () -> !((ListView<?>) node("actionResults")).getItems().isEmpty());
+        key("actionSearch", KeyCode.ENTER);
+        until("opened result", () -> node("overlay").isVisible() && node("title") instanceof Label
+                && label("title").equals("Observatory"));
+        press("close");
+        waitForItems(1);
+        key("search", KeyCode.K, true);
+        type("actionSearch", "category work");
+        key("actionSearch", KeyCode.ENTER);
+        waitForItems(0);
+        assertEquals("Work", fx(() -> ((Category) ((ComboBox<?>) node("filter")).getValue()).name()));
+    }
+
+    private void registerAndSignIn() throws Exception {
         open();
         type("username", "Demo");
         type("password", "temporary test phrase");
@@ -1235,6 +1481,142 @@ class FxScenarioIT {
         press("submit");
         until("sign in", () -> node("confirmGroup") != null && !node("confirmGroup").isVisible());
         signIn();
+    }
+
+    private void pauseWorkerDuring(Callable<Void> action) throws Exception {
+        var release = new CountDownLatch(1);
+        context.submit(() -> {
+            try { release.await(20, TimeUnit.SECONDS); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        });
+        try {
+            action.call();
+        } finally {
+            release.countDown();
+        }
+        context.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        fx(() -> null); // Let earlier results publish on the FX thread.
+    }
+
+    @Test void sidebarCountsFollowTheShelfAcrossFilters() throws Exception {
+        registerAndSignIn();
+        press("addNote");
+        type("title", "Sample note");
+        type("note", "Fictional trip");
+        category("category", new Category(1, "Personal"));
+        press("save");
+        waitForNote("Sample note");
+        press("detailStar");
+        until("favorite", () -> node("detailStar").getStyleClass().contains("starred"));
+        press("add");
+        type("title", "Sample account");
+        type("login", "example");
+        type("password", "test value");
+        category("category", new Category(2, "Work"));
+        press("save");
+        waitForItems(2);
+        press("showStars");
+        waitForItems(1);
+        assertEquals("Work, 0", fx(() -> sidebarCategory("Work").getAccessibleText()));
+        assertEquals("Personal, 1", fx(() -> sidebarCategory("Personal").getAccessibleText()));
+        fx(() -> { sidebarCategory("Work").fire(); return null; });
+        waitForItems(0);
+        assertEquals("Personal, 1", fx(() -> sidebarCategory("Personal").getAccessibleText()));
+        press("dashboard");
+        until("dashboard logins", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
+        press("loginCard");
+        waitForItems(1);
+        assertEquals("Work, 1", fx(() -> sidebarCategory("Work").getAccessibleText()));
+        assertEquals("Personal, 0", fx(() -> sidebarCategory("Personal").getAccessibleText()));
+    }
+
+    @Test void generatorInvalidatesOldAndPendingResults() throws Exception {
+        registerAndSignIn();
+        press("openGenerator");
+        press("generate");
+        until("generated", () -> !node("copyGenerated").isDisabled());
+        press("length32");
+        assertTrue(fx(() -> node("copyGenerated").isDisabled() && node("toggleGenerated").isDisabled()
+                && label("generated").equals("No password yet")));
+        pauseWorkerDuring(() -> {
+            press("generate");
+            toggle("digits");
+            return null;
+        });
+        assertTrue(fx(() -> node("copyGenerated").isDisabled() && !node("generate").isDisabled()));
+        press("all");
+        waitForItems(0);
+        press("add");
+        press("generatorButton");
+        press("generate");
+        until("draft password", () -> !node("useGenerated").isDisabled());
+        type("generatorLength", "12");
+        assertTrue(fx(() -> node("useGenerated").isDisabled() && node("copyGenerated").isDisabled()));
+    }
+
+    @Test void minimizingMasksThePasswordEvenWhenMinimizeLockIsOff() throws Exception {
+        registerAndSignIn();
+        assertFalse(context.preferences.current().lockMinimized());
+        press("openGenerator");
+        press("generate");
+        until("ready to reveal", () -> !node("toggleGenerated").isDisabled());
+        press("toggleGenerated");
+        fx(() -> {
+            assertTrue(((Button) node("toggleGenerated")).getText().startsWith("Hide "));
+            stage.setIconified(true);
+            assertTrue(label("generated").chars().allMatch(ch -> ch == '•'));
+            assertEquals("Show", ((Button) node("toggleGenerated")).getText());
+            assertFalse(node("copyGenerated").isDisabled());
+            return null;
+        });
+    }
+
+    @Test void modalMasksRevealedPasswordsAndKeepsCategoriesUsable() throws Exception {
+        registerAndSignIn();
+        press("openGenerator");
+        press("generate");
+        until("generated", () -> !node("copyGenerated").isDisabled());
+        press("toggleGenerated");
+        press("openBackup");
+        assertTrue(fx(() -> label("generated").chars().allMatch(ch -> ch == '•')));
+        press("closeBackup");
+        assertEquals("Show", fx(() -> ((Button) node("toggleGenerated")).getText()));
+        pauseWorkerDuring(() -> {
+            press("manage");
+            press("openBackup");
+            press("closeBackup");
+            return null;
+        });
+        assertTrue(fx(() -> !node("categoryTable").isDisabled() && !node("newCategory").isDisabled()));
+    }
+
+    @Test void pendingFindingCannotReplaceTheBackupDialog() throws Exception {
+        registerAndSignIn();
+        press("add");
+        type("title", "Field account");
+        type("login", "test owner");
+        type("password", "password123");
+        press("save");
+        waitForItems(1);
+        press("securityCenter");
+        waitForAudit("1", "0");
+        pauseWorkerDuring(() -> {
+            fx(() -> {
+                ((TableView<?>) node("findings")).getSelectionModel().selectFirst();
+                return null;
+            });
+            key("findings", KeyCode.ENTER);
+            press("openBackup");
+            return null;
+        });
+        assertTrue(fx(() -> node("closeBackup") != null && node("reveal") == null));
+        press("closeBackup");
+        openFirstFinding();
+        press("close");
+    }
+
+    @Test void passwordToolsPreserveDraftsAndRefreshFindings() throws Exception {
+        registerAndSignIn();
         for (int i = 1; i <= 2; i++) {
             press("add");
             type("title", "Field account " + i);

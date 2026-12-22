@@ -5,9 +5,15 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import kg.ecla.shadowvault.model.Category;
 import kg.ecla.shadowvault.model.EntryData;
@@ -42,39 +48,56 @@ public final class EntryDao {
         }
     }
 
-    public List<Item> list(Connection c, String query, Category filter, boolean notesOnly)
+    // SQLite's built-in lower() only folds ASCII. Compare public metadata on the vault worker.
+    private static String searchKey(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFC).toUpperCase(Locale.ROOT);
+    }
+
+    public record Rows(List<Item> items, Map<Category, Integer> favoriteCounts) {}
+
+    public Rows list(Connection c, String query, Category filter, boolean notesOnly, Set<UUID> favorites)
             throws SQLException {
+        if (favorites != null && favorites.isEmpty()) return new Rows(List.of(), Map.of());
         List<Item> rows = new ArrayList<>();
-        // instr treats percent, underscore and quotes as literal characters.
+        Map<Category, Integer> counts = new HashMap<>();
+        String needle = searchKey(query);
         try (var ps = c.prepareStatement("""
                 SELECT e.id, e.entry_type, e.title, coalesce(e.website, '') AS website,
                        e.created_at, e.updated_at, e.category_id, c.name
                 FROM vault_entries e LEFT JOIN categories c ON e.category_id = c.id
                 WHERE (? OR e.entry_type = 'NOTE') AND (? OR e.category_id IS ?)
-                AND (instr(lower(e.title), lower(?)) > 0
-                     OR (e.entry_type = 'LOGIN' AND instr(lower(coalesce(e.website,'')), lower(?)) > 0))
                 ORDER BY e.title COLLATE NOCASE, e.id
                 """)) {
             ps.setBoolean(1, !notesOnly);
-            ps.setBoolean(2, Category.ALL.equals(filter));
+            // In Favorites, count all starred rows before applying the active category and text filters.
+            ps.setBoolean(2, favorites != null || Category.ALL.equals(filter));
             categoryId(ps, 3, filter);
-            ps.setString(4, query);
-            ps.setString(5, query);
             try (var rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    rows.add(new Item(UUID.fromString(rs.getString("id")),
-                            EntryType.valueOf(rs.getString("entry_type")), rs.getString("title"),
-                            rs.getString("website"), category(rs), LocalDate.parse(rs.getString("created_at")),
+                    if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+                    UUID id = UUID.fromString(rs.getString("id"));
+                    if (favorites != null && !favorites.contains(id)) continue;
+                    Category category = category(rs);
+                    if (favorites != null) {
+                        counts.merge(category, 1, Integer::sum);
+                        if (!Category.ALL.equals(filter) && !Objects.equals(category.id(), filter.id())) continue;
+                    }
+                    EntryType type = EntryType.valueOf(rs.getString("entry_type"));
+                    String title = rs.getString("title");
+                    String website = rs.getString("website");
+                    if (!needle.isEmpty() && !searchKey(title).contains(needle)
+                            && (type != EntryType.LOGIN || !searchKey(website).contains(needle))) continue;
+                    rows.add(new Item(id, type, title, website, category, LocalDate.parse(rs.getString("created_at")),
                             LocalDate.parse(rs.getString("updated_at"))));
                 }
             }
         }
-        return List.copyOf(rows);
+        return new Rows(List.copyOf(rows), Map.copyOf(counts));
     }
 
     private Category category(ResultSet rs) throws SQLException {
-        int id = rs.getInt("category_id");
-        return rs.wasNull() ? Category.NONE : new Category(id, rs.getString("name"));
+        long id = rs.getLong("category_id");
+        return rs.wasNull() ? Category.NONE : new Category(CategoryDao.checkedId(id), rs.getString("name"));
     }
 
     private void categoryId(PreparedStatement ps, int index, Category category) throws SQLException {

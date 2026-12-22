@@ -2,16 +2,19 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="layoutEditor" styleClass="dialog-card,layout-editor"
-      maxWidth="904" prefHeight="612" maxHeight="612" minHeight="0" spacing="16">
-    <HBox alignment="CENTER_LEFT" spacing="16">
+      maxWidth="936" prefHeight="686" maxHeight="686" minHeight="0" spacing="14">
+    <HBox fx:id="layoutHeader" alignment="CENTER_LEFT" spacing="8">
         <VBox spacing="5" HBox.hgrow="ALWAYS">
             <Label text="Customize dashboard" styleClass="heading"/>
-            <Label text="Drag blocks or use the arrows. Hide a block with × and add it back anytime." styleClass="muted" wrapText="true"/>
+            <Label text="Choose a layout or drag blocks into place. Use × to hide a block." styleClass="muted" wrapText="true"/>
         </VBox>
+        <Button fx:id="undoLayout" onAction="#undo" styleClass="history-button" accessibleText="Undo layout change"/>
+        <Button fx:id="redoLayout" onAction="#redo" styleClass="history-button" accessibleText="Redo layout change"/>
         <Button fx:id="resetLayout" text="Reset layout" styleClass="ghost" onAction="#reset" minWidth="-Infinity"/>
     </HBox>
     <ScrollPane fx:id="layoutScroll" fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" minHeight="0">
-        <VBox spacing="16" styleClass="layout-content">
+        <VBox spacing="14" styleClass="layout-content">
+            <HBox fx:id="presets" spacing="10"/>
             <VBox fx:id="placement" spacing="16">
                 <VBox fx:id="counterGroup" spacing="8">
                     <HBox alignment="CENTER_LEFT">
@@ -42,8 +45,11 @@
             </VBox>
         </VBox>
     </ScrollPane>
+    <ScrollPane fx:id="layoutPreview" managed="false" visible="false" fitToWidth="true" fitToHeight="true"
+                hbarPolicy="NEVER" minHeight="0" VBox.vgrow="ALWAYS"/>
     <Label fx:id="layoutError" styleClass="error" visible="false" managed="false" wrapText="true"/>
     <HBox alignment="CENTER_RIGHT" spacing="12">
+        <Button fx:id="previewLayout" text="Preview" onAction="#preview" minWidth="-Infinity"/>
         <Label fx:id="layoutCount" styleClass="muted,small"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="cancelLayout" text="Cancel" cancelButton="true" onAction="#cancel"/>

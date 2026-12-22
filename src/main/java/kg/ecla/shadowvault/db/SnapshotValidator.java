@@ -37,6 +37,7 @@ final class SnapshotValidator {
             var user = new UserDao().owner(c).orElseThrow(() -> new SQLException("Missing vault owner."));
             if (user.authRounds() != PasswordHasher.ITERATIONS || user.keyRounds() != PasswordHasher.ITERATIONS
                     || user.username().isBlank() || user.username().length() > 64
+                    || !user.username().equals(user.username().strip())
                     || user.username().codePoints().anyMatch(Character::isISOControl)
                     || user.verifier().startsWith(user.keySalt() + ":")) {
                 throw new SQLException("Invalid owner metadata.");
@@ -44,8 +45,11 @@ final class SnapshotValidator {
             var hasher = new PasswordHasher();
             hasher.validateVerifier(user.verifier());
             hasher.validateKeySalt(user.keySalt());
+            checkCategories(c);
             checkEntries(c);
             return user.lockedUntil();
+        } catch (IllegalArgumentException | java.time.DateTimeException e) {
+            throw new SQLException("Invalid snapshot metadata.", e);
         }
     }
 
@@ -65,9 +69,20 @@ final class SnapshotValidator {
         return result;
     }
 
+    private static void checkCategories(Connection c) throws SQLException {
+        try (var ps = c.prepareStatement("SELECT id, name FROM categories"); var rs = ps.executeQuery()) {
+            while (rs.next()) {
+                CategoryDao.checkedId(rs.getLong("id"));
+                String name = rs.getString("name");
+                if (name.isBlank() || name.indexOf('\0') >= 0) throw new SQLException("Invalid category.");
+            }
+        }
+    }
+
     private static void checkEntries(Connection c) throws SQLException {
         try (var ps = c.prepareStatement("""
-                SELECT id, crypto_version, encrypted_login, encrypted_password, encrypted_note, created_at, updated_at
+                SELECT id, crypto_version, encrypted_login, encrypted_password, encrypted_note,
+                       created_at, updated_at, entry_type, title, coalesce(website, '') AS website
                 FROM vault_entries
                 """); var rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -75,8 +90,14 @@ final class SnapshotValidator {
                 if (!UUID.fromString(id).toString().equals(id)) throw new SQLException("Invalid item ID.");
                 int version = rs.getInt(2);
                 for (int field = 3; field <= 5; field++) Crypto.validateEnvelope(rs.getString(field), version);
-                LocalDate.parse(rs.getString(6));
-                LocalDate.parse(rs.getString(7));
+                LocalDate.parse(rs.getString("created_at"));
+                LocalDate.parse(rs.getString("updated_at"));
+                String title = rs.getString("title");
+                String website = rs.getString("website");
+                if (title.isBlank() || title.indexOf('\0') >= 0 || website.indexOf('\0') >= 0
+                        || ("NOTE".equals(rs.getString("entry_type")) && !website.isEmpty())) {
+                    throw new SQLException("Invalid item metadata.");
+                }
             }
         }
     }

@@ -26,8 +26,30 @@ final class ItemCells {
     static void itemBadge(Label label, String title, boolean note) {
         label.getStyleClass().setAll("label", "avatar", "item-mark",
                 "tone-" + (1 + Math.floorMod(title.hashCode(), 6)));
-        label.setText(note ? "" : initial(title));
-        label.setGraphic(note ? Glyph.PAPER.icon() : null);
+        Glyph symbol = symbolFor(title, note);
+        label.setText(symbol == null ? initial(title) : "");
+        label.setGraphic(symbol == null ? null : symbol.icon());
+    }
+
+    // Only local title words are used. Never request favicons from a saved site.
+    private static Glyph symbolFor(String title, boolean note) {
+        for (String word : title.toLowerCase(Locale.ROOT).split("[^a-z]+")) {
+            Glyph symbol = switch (word) {
+                case "mail", "email", "gmail", "inbox", "outlook" -> Glyph.MAIL;
+                case "university", "campus", "school", "college" -> Glyph.STUDY;
+                case "travel", "flight", "trip", "flights" -> Glyph.TRAVEL;
+                case "music", "audio" -> Glyph.MUSIC;
+                case "cloud", "drive", "storage" -> Glyph.CLOUD;
+                case "read", "reading", "book", "books", "library" -> Glyph.BOOK;
+                case "map", "maps", "trail", "hiking" -> Glyph.MOUNTAIN;
+                case "design", "studio", "archive", "board" -> Glyph.LAYERS;
+                case "bank", "wallet", "card" -> Glyph.CARD;
+                case "code", "developer", "git", "github" -> Glyph.CODE;
+                default -> null;
+            };
+            if (symbol != null) return symbol;
+        }
+        return note ? Glyph.PAPER : null;
     }
 
     static String tone(Category category) {
@@ -97,6 +119,24 @@ final class ItemCells {
         name.setCellFactory(column -> new NameCell(vault, show));
     }
 
+    static HBox copyButtons(VaultController vault, java.util.function.Supplier<Item> item) {
+        var actions = new HBox(2);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        actions.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        actions.getStyleClass().add("copy-actions");
+        for (boolean login : new boolean[]{true, false}) {
+            var button = new Button("", (login ? Glyph.PERSON : Glyph.KEY).icon());
+            button.getStyleClass().addAll("ghost", login ? "copy-login" : "copy-password");
+            button.setAccessibleText(login ? "Copy login" : "Copy password");
+            button.setTooltip(new Tooltip(button.getAccessibleText() + (login ? "  ·  Ctrl+Shift+C" : "  ·  Ctrl+C")));
+            button.setFocusTraversable(false);
+            button.setOnAction(_ -> vault.quickCopy(item.get(), login));
+            actions.getChildren().add(button);
+        }
+        actions.managedProperty().bind(actions.visibleProperty());
+        return actions;
+    }
+
     private static final class NameCell extends TableCell<Item, Item> {
         private final Label badge = new Label(), title = new Label(), url = new Label();
         private final HBox row;
@@ -118,7 +158,15 @@ final class ItemCells {
             text.setAlignment(Pos.CENTER_LEFT);
             text.setMinWidth(0);
             HBox.setHgrow(text, Priority.ALWAYS);
-            row = new HBox(10, badge, text, star);
+            var copy = copyButtons(vault, this::getItem);
+            var hover = tableRowProperty().flatMap(TableRow::hoverProperty);
+            var focused = tableViewProperty().flatMap(TableView::focusedProperty);
+            var selected = tableRowProperty().flatMap(TableRow::selectedProperty);
+            copy.visibleProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(() ->
+                    getItem() != null && getItem().type() == EntryType.LOGIN
+                            && (Boolean.TRUE.equals(hover.getValue()) || Boolean.TRUE.equals(focused.getValue())
+                            && Boolean.TRUE.equals(selected.getValue())), itemProperty(), hover, focused, selected));
+            row = new HBox(6, badge, text, copy, star);
             row.setPrefWidth(Double.MAX_VALUE);
             row.setAlignment(Pos.CENTER_LEFT);
             row.maxWidthProperty().bind(widthProperty().subtract(24));

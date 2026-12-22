@@ -7,6 +7,8 @@ import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import kg.ecla.shadowvault.db.CategoryDao;
 import kg.ecla.shadowvault.db.Database;
@@ -59,9 +61,16 @@ public final class VaultService {
     }
 
     public Listing list(Session session, String query, Category filter, boolean notesOnly) throws SQLException {
+        return list(session, query, filter, notesOnly, null);
+    }
+
+    /** A non-null favorites set selects the Favorites view, including an empty set. */
+    public Listing list(Session session, String query, Category filter, boolean notesOnly,
+                        Set<UUID> favorites) throws SQLException {
         return run(session, c -> {
             check("search", query, 2048, false);
-            return new Listing(entries.list(c, query.strip(), filter, notesOnly), categories.summaries(c), notesOnly);
+            var rows = entries.list(c, query.strip(), filter, notesOnly, favorites);
+            return new Listing(rows.items(), categories.summaries(c), notesOnly, rows.favoriteCounts());
         });
     }
 
@@ -169,19 +178,27 @@ public final class VaultService {
         check("password", data.password(), 1024, true);
         check("website", data.website(), 2048, false);
         String website = data.website().strip();
-        if (!website.isEmpty()) {
-            try {
-                URI uri = new URI(website);
-                if (uri.getHost() == null || uri.getUserInfo() != null || uri.getPort() > 65535 ||
-                        !("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) {
-                    throw new URISyntaxException("", "Expected an HTTP or HTTPS host.");
-                }
-            } catch (URISyntaxException e) {
-                throw new ValidationException("website", "Use an http:// or https:// address without credentials.");
-            }
+        if (!website.isEmpty() && websiteUri(website).isEmpty()) {
+            throw new ValidationException("website", "Use an http:// or https:// address without credentials.");
         }
         return new LoginData(data.title().strip(), website, data.category(), data.login(),
                 data.password(), data.note());
+    }
+
+    // Check again on open. Imported entries did not necessarily pass through the editor.
+    public static Optional<URI> websiteUri(String address) {
+        if (address == null || address.isBlank() || address.length() > 2048) return Optional.empty();
+        try {
+            URI uri = new URI(address);
+            if (uri.getHost() == null || uri.getRawUserInfo() != null || uri.getPort() > 65535
+                    || uri.getRawAuthority().endsWith(":")
+                    || !("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) {
+                return Optional.empty();
+            }
+            return Optional.of(uri);
+        } catch (URISyntaxException e) {
+            return Optional.empty();
+        }
     }
 
     private static void check(String field, String value, int max, boolean required) {

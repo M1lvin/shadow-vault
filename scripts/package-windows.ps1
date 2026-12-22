@@ -70,6 +70,7 @@ try {
         '--type', 'app-image', '--name', $name, '--app-version', $Version,
         '--vendor', 'SHADOW VAULT', '--description', 'Local password and secure note vault',
         '--dest', $imageRoot, '--input', $inputPath, '--main-jar', $mainJar,
+        '--icon', (Join-Path $PSScriptRoot 'shadow-vault.ico'),
         '--main-class', 'kg.ecla.shadowvault.Launcher',
         '--add-modules', 'java.se,jdk.crypto.ec,jdk.unsupported,jdk.zipfs',
         '--jlink-options', '--strip-debug --no-header-files --no-man-pages',
@@ -82,6 +83,7 @@ try {
     $exeArgs = @(
         '--type', 'exe', '--name', $name, '--app-version', $Version,
         '--vendor', 'SHADOW VAULT', '--app-image', $image, '--dest', $packageRoot,
+        '--icon', (Join-Path $PSScriptRoot 'shadow-vault.ico'),
         '--win-per-user-install', '--win-menu', '--win-menu-group', $name, '--win-shortcut',
         '--win-upgrade-uuid', '27336b82-860f-42a9-8285-433fbea93e49'
     )

@@ -53,6 +53,27 @@ class LibraryStoreTest {
         assertTrue(reopened.current().recent().isEmpty());
     }
 
+    @Test void unreadableMetadataIsNotOverwrittenByTheNextVaultChange() throws Exception {
+        Path file = profile.resolve("local");
+        var store = new LibraryStore(file);
+        var pinned = UUID.randomUUID();
+        String malformed = "stars=" + pinned + "\nstyle.3=12,UNKNOWN";
+        Files.writeString(file, malformed);
+        store.load();
+        store.changed(UUID.randomUUID(), false);
+        store.backedUp(LocalDate.now());
+        assertTrue(store.unavailable());
+        assertThrows(IOException.class, () -> store.favorite(UUID.randomUUID(), true));
+        assertEquals(malformed, Files.readString(file));
+        Files.writeString(file, "stars=" + pinned);
+        store.load();
+        assertFalse(store.unavailable());
+        assertTrue(store.current().stars().contains(pinned));
+        store.favorite(pinned, false);
+        store.load();
+        assertTrue(store.current().stars().isEmpty());
+    }
+
     @Test void invalidFileAndFailedWriteDoNotClaimSuccess() throws Exception {
         Path file = profile.resolve("local");
         var store = new LibraryStore(file);

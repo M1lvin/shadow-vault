@@ -6,16 +6,17 @@
         <VBox styleClass="poster-copy" alignment="TOP_LEFT" spacing="12">
             <HBox alignment="CENTER_LEFT" spacing="12">
                 <fx:include source="../icons/brand.fxml"/>
-                <Label text="SHADOW VAULT" styleClass="wordmark"/>
+                <Label text="Shadow Vault" styleClass="wordmark"/>
             </HBox>
             <Region VBox.vgrow="ALWAYS"/>
-            <Label text="Your private space." styleClass="poster-title" wrapText="true"/>
-            <Label text="Logins and notes, encrypted on this device." styleClass="poster-subtitle" wrapText="true"/>
+            <Label text="A place of your own." styleClass="poster-title" wrapText="true"/>
+            <Label text="Your logins and notes stay on this device." styleClass="poster-subtitle" wrapText="true"/>
         </VBox>
     </StackPane>
     <StackPane minWidth="488" prefWidth="548" maxWidth="548">
         <VBox styleClass="auth-card" spacing="22" maxWidth="394" maxHeight="-Infinity">
             <VBox spacing="6">
+                <StackPane fx:id="lockMark" styleClass="lock-mark" maxWidth="-Infinity"/>
                 <Label fx:id="heading" styleClass="heading"/>
                 <Label fx:id="subtitle" styleClass="muted"/>
             </VBox>

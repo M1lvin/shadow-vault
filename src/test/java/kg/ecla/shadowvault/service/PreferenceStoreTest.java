@@ -46,6 +46,29 @@ class PreferenceStoreTest {
         assertTrue(prefs.current().liveScenery());
     }
 
+    @Test void legacyTextSizeAndNewPreferencesSurviveReopen() throws Exception {
+        Path file = profile.resolve("old-preferences");
+        var store = new PreferenceStore(file);
+        store.save(Preferences.DEFAULT);
+        var legacy = Files.readAllLines(file).stream()
+                .filter(line -> !line.startsWith("textSize=") && !line.startsWith("showColumns="))
+                .map(line -> line.replace("largeText=false", "largeText=true")).toList();
+        Files.write(file, legacy);
+        store.load();
+        assertTrue(store.configured());
+        assertEquals(16, store.current().textSize());
+        assertFalse(store.current().showColumns());
+        Files.writeString(file, Files.readString(file) + "\ntextSize=17\nshowColumns=true\n");
+        store.load();
+        store.save(store.current());
+        store.load();
+        assertEquals(17, store.current().textSize());
+        assertTrue(store.current().showColumns());
+        Files.writeString(file, Files.readString(file).replace("textSize=17", "textSize=999"));
+        store.load();
+        assertFalse(store.configured());
+    }
+
     @Test void failedSaveDoesNotCommitOrLeaveATemporaryFile() throws Exception {
         var directory = Files.createDirectory(profile.resolve("unwritable"));
         var store = new PreferenceStore(directory);

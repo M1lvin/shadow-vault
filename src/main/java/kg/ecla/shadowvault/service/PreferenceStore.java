@@ -34,10 +34,12 @@ public final class PreferenceStore {
             var groups = EnumSet.noneOf(Group.class);
             for (String name : p.getProperty("groups", "").split(",")) groups.add(Group.valueOf(name));
             p.putIfAbsent("liveScenery", "true");
+            p.putIfAbsent("showColumns", "false");
+            if (!p.containsKey("textSize")) p.setProperty("textSize", flag(p, "largeText") ? "16" : "14");
             current = new Preferences(Theme.valueOf(p.getProperty("theme", "")),
                     Accent.valueOf(p.getProperty("accent", "")), Motion.valueOf(p.getProperty("motion", "")),
                     flag(p, "rounded"), flag(p, "landscape"), flag(p, "liveScenery"), Density.valueOf(p.getProperty("density", "")),
-                    flag(p, "largeText"), Home.valueOf(p.getProperty("home", "")),
+                    Integer.parseInt(p.getProperty("textSize")), flag(p, "showColumns"), Home.valueOf(p.getProperty("home", "")),
                     Sort.valueOf(p.getProperty("sort", "")), flag(p, "preview"), flag(p, "showWebsites"),
                     flag(p, "showCounts"), flag(p, "hideOwner"), Avatar.valueOf(p.getProperty("avatar", "")),
                     Integer.parseInt(p.getProperty("lockMinutes")), flag(p, "lockMinimized"),
@@ -67,6 +69,8 @@ public final class PreferenceStore {
         p.setProperty("liveScenery", Boolean.toString(value.liveScenery()));
         p.setProperty("density", value.density().name());
         p.setProperty("largeText", Boolean.toString(value.largeText()));
+        p.setProperty("textSize", Integer.toString(value.textSize()));
+        p.setProperty("showColumns", Boolean.toString(value.showColumns()));
         p.setProperty("home", value.home().name());
         p.setProperty("sort", value.sort().name());
         p.setProperty("preview", Boolean.toString(value.preview()));

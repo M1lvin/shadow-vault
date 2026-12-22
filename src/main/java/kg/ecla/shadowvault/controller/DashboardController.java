@@ -22,6 +22,10 @@ import static kg.ecla.shadowvault.model.DashboardLayout.Block.*;
 final class DashboardController implements AutoCloseable {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH);
     @FXML private StackPane horizon;
+    @FXML private VBox headline;
+    @FXML private TextField dashSearch;
+    @FXML private Label dashHint;
+    @FXML private ScrollPane dashboardPage;
     @FXML private Button loginCard, noteCard, starCard, dashLogin, dashNote, seeStars, seeRecent,
             reviewSecurity, dashBackup;
     @FXML private Label today, welcome, dashStatus, auditHeading, starHeading, recentHeading,
@@ -60,11 +64,17 @@ final class DashboardController implements AutoCloseable {
         var p = vault.preferences();
         art = new Landscape(Landscape.Size.BANNER, p.theme(), p.rounded());
         horizon.getChildren().addFirst(art);
-        starHeading.setGraphic(Glyph.STAR.icon());
-        recentHeading.setGraphic(Glyph.CLOCK.icon());
+        dashHint.visibleProperty().bind(dashSearch.widthProperty().greaterThan(235));
+        dashSearch.textProperty().addListener((_, _, text) -> {
+            if (!text.isEmpty()) vault.searchFromDashboard(this, text);
+        });
+        for (var button : List.of(seeStars, seeRecent, reviewSecurity, dashBackup)) {
+            button.setGraphic(Glyph.NEXT.icon());
+            button.setContentDisplay(ContentDisplay.RIGHT);
+        }
         auditHeading.setGraphic(Glyph.SHIELD.icon());
         backupHeading.setGraphic(Glyph.CLOUD.icon());
-        dashLogin.setGraphic(Glyph.KEY.icon());
+        dashLogin.setGraphic(Glyph.PLUS.icon());
         dashNote.setGraphic(Glyph.PAPER.icon());
         dashLogin.setOnAction(_ -> vault.newDashboardItem(false));
         dashNote.setOnAction(_ -> vault.newDashboardItem(true));
@@ -102,11 +112,51 @@ final class DashboardController implements AutoCloseable {
 
     void applyLayout(DashboardLayout next) {
         var previous = layout;
+        arrange(next);
+        if (previous != null) {
+            if (previous.contains(SECURITY) != next.contains(SECURITY)) refreshAudit();
+            Appearance.enter(board, vault.preferences().motion(), 0, 8);
+        }
+    }
+
+    // Lend the real board to the editor. Preview never starts a new audit or writes a preference.
+    Runnable previewLayout(DashboardLayout draft, ScrollPane viewport) {
+        var saved = layout;
+        double scroll = dashboardPage.getVvalue();
+        if (draft.contains(SECURITY) && !saved.contains(SECURITY)) {
+            checkedTotal.setText("—");
+            clearTotal.setText("Checks on save");
+            flaggedTotal.setText("");
+            reuseTotal.setText("");
+            auditArc.setLength(0);
+            auditTrack.getStyleClass().remove("attention");
+        }
+        dashboardPage.setContent(null);
+        board.setDisable(true);
+        board.setMouseTransparent(true);
+        arrange(draft);
+        viewport.setContent(board);
+        viewport.setVvalue(0);
+        Appearance.enter(viewport, vault.preferences().motion(), 0, 6);
+        return () -> {
+            viewport.setContent(null);
+            arrange(saved);
+            board.setDisable(false);
+            board.setMouseTransparent(false);
+            dashboardPage.setContent(board);
+            dashboardPage.setVvalue(scroll);
+        };
+    }
+
+    private void arrange(DashboardLayout next) {
         layout = next;
         metrics.getChildren().setAll(layout.counters().stream().map(blocks::get).toList());
         leftColumn.getChildren().clear();
         rightColumn.getChildren().clear();
-        leftColumn.getChildren().addAll(layout.left().stream().map(blocks::get).toList());
+        board.getChildren().remove(favoritesPanel);
+        boolean classic = DashboardLayout.DEFAULT.equals(next);
+        leftColumn.getChildren().addAll(layout.left().stream().filter(block -> !classic || block != FAVORITES)
+                .map(blocks::get).toList());
         rightColumn.getChildren().addAll(layout.right().stream().map(blocks::get).toList());
 
         // A single occupied column always takes the full available width.
@@ -116,15 +166,17 @@ final class DashboardController implements AutoCloseable {
         columns.getColumnConstraints().get(0).setPercentWidth(width);
         columns.getColumnConstraints().get(1).setPercentWidth(100 - width);
         board.getChildren().removeAll(metrics, columns, blankBoard);
-        if (!layout.below() && !layout.counters().isEmpty()) board.getChildren().add(metrics);
+        headline.getChildren().remove(metrics);
+        if (!layout.below() && !layout.counters().isEmpty()) headline.getChildren().add(metrics);
+        if (classic) board.getChildren().add(favoritesPanel);
+        rightColumn.getStyleClass().remove("divided");
+        if (left && right) rightColumn.getStyleClass().add("divided");
         if (left || right) board.getChildren().add(columns);
         if (layout.below() && !layout.counters().isEmpty()) board.getChildren().add(metrics);
         if (!left && !right && layout.counters().isEmpty()) board.getChildren().add(blankBoard);
-        if (previous != null) {
+        if (ready) {
             render(vault.preferences());
             updateCategories(categories, vault.preferences());
-            if (previous.contains(SECURITY) != layout.contains(SECURITY)) refreshAudit();
-            Appearance.enter(board, vault.preferences().motion(), 0, 8);
         }
     }
 
@@ -196,11 +248,14 @@ final class DashboardController implements AutoCloseable {
         dashLogin.setDisable(true);
         dashNote.setDisable(true);
         var library = vault.library().current();
-        backupDate.setText(library.backup() == null ? "No backup recorded on this device"
+        boolean missing = library.backup() == null;
+        backupDate.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("missing"), missing);
+        backupDate.setGraphic(missing ? Glyph.ALERT.icon() : null);
+        backupDate.setText(missing ? "No backup recorded on this device."
                 : "Last saved here  ·  " + DATE.format(library.backup()));
         cancelItems = tasks.run(() -> {
             var all = service.list(session, "", Category.ALL);
-            return new Listing(all.items().stream().sorted(library.byUpdate()).toList(), all.groups(), false);
+            return all.withItems(all.items().stream().sorted(library.byUpdate()).toList());
         }, result -> {
             items = result.items();
             ready = true;
@@ -208,7 +263,7 @@ final class DashboardController implements AutoCloseable {
             dashLogin.setDisable(false);
             dashNote.setDisable(false);
             render(vault.preferences());
-        }, _ -> error("Could not load your items. Select Dashboard to retry."));
+        }, _ -> error("Could not load your items. Select Dashboard to retry."), true);
         refreshAudit();
     }
 
@@ -251,7 +306,7 @@ final class DashboardController implements AutoCloseable {
         favoriteTiles.getChildren().clear();
         recentRows.getChildren().clear();
         if (layout.contains(FAVORITES)) {
-            for (var item : starred.stream().limit(2).toList()) favoriteTiles.getChildren().add(row(item, true, p));
+            for (var item : starred.stream().limit(layout.equals(DashboardLayout.DEFAULT) ? 3 : 2).toList()) favoriteTiles.getChildren().add(row(item, true, p));
         }
         if (layout.contains(RECENT)) {
             for (var item : items.stream().limit(4).toList()) recentRows.getChildren().add(row(item, false, p));
@@ -276,23 +331,12 @@ final class DashboardController implements AutoCloseable {
     }
 
     private static void metric(Button button, Glyph glyph, String name, long count) {
-        var icon = new StackPane(glyph.icon());
-        icon.getStyleClass().add("metric-symbol");
-        var value = new Label(Long.toString(count));
-        value.getStyleClass().add("metric-value");
-        var caption = new Label(name);
-        caption.getStyleClass().addAll("muted", "small");
-        var text = new VBox(0, value, caption);
-        text.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(text, Priority.ALWAYS);
-        var row = new HBox(12, icon, text, Glyph.NEXT.icon());
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.prefWidthProperty().bind(button.widthProperty().subtract(36));
-        button.setGraphic(row);
+        button.setGraphic(glyph.icon());
+        button.setText(count + " " + (count == 1 ? name.substring(0, name.length() - 1) : name));
         button.setAccessibleText(name + ", " + count);
     }
 
-    private Button row(Item item, boolean tile, Preferences p) {
+    private Node row(Item item, boolean tile, Preferences p) {
         var badge = new Label();
         ItemCells.itemBadge(badge, item.title(), item.type() == EntryType.NOTE);
         var title = new Label(item.title());
@@ -307,12 +351,34 @@ final class DashboardController implements AutoCloseable {
         var button = new Button();
         var row = new HBox(10, badge, text);
         row.setAlignment(Pos.CENTER_LEFT);
-        row.prefWidthProperty().bind(button.widthProperty().subtract(26));
+        var holder = new StackPane(button);
+        holder.setMinWidth(0);
+        holder.setPrefWidth(180);
+        holder.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(holder, Priority.ALWAYS);
+        var copy = ItemCells.copyButtons(vault, () -> item);
+        if (item.type() == EntryType.LOGIN) {
+            holder.getChildren().add(copy);
+            StackPane.setAlignment(copy, Pos.CENTER_RIGHT);
+            StackPane.setMargin(copy, new javafx.geometry.Insets(0, 8, 0, 0));
+            copy.visibleProperty().bind(holder.hoverProperty().or(button.focusedProperty()));
+            button.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> vault.copyShortcut(e, item));
+        } else copy.setVisible(false);
+        holder.setOnContextMenuRequested(e -> {
+            vault.showItemMenu(holder, item, e.getScreenX(), e.getScreenY());
+            e.consume();
+        });
+        row.prefWidthProperty().bind(button.widthProperty().subtract(28)
+                .subtract(javafx.beans.binding.Bindings.when(copy.visibleProperty()).then(64).otherwise(0)));
         row.maxWidthProperty().bind(row.prefWidthProperty());
         if (!tile) {
-            var date = new Label(DATE.format(item.updated()));
+            var now = LocalDate.now(clock);
+            var date = new Label(item.updated().equals(now) ? "Today"
+                    : item.updated().equals(now.minusDays(1)) ? "Yesterday" : DATE.format(item.updated()));
             date.getStyleClass().addAll("muted", "small");
             date.setMinWidth(Region.USE_PREF_SIZE);
+            date.visibleProperty().bind(copy.visibleProperty().not());
+            date.managedProperty().bind(date.visibleProperty());
             row.getChildren().add(date);
         }
         button.setGraphic(row);
@@ -323,7 +389,7 @@ final class DashboardController implements AutoCloseable {
         button.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(button, Priority.ALWAYS);
         button.setOnAction(_ -> vault.openDashboardItem(item));
-        return button;
+        return holder;
     }
 
     void error(String text) {

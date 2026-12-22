@@ -28,7 +28,7 @@
         <StackPane alignment="TOP_LEFT" styleClass="pref-content">
             <VBox fx:id="stylePage" spacing="13">
                 <Label text="Choose a theme" styleClass="field-label"/>
-                <HBox fx:id="themeChoices" spacing="12"/>
+                <FlowPane fx:id="themeChoices" hgap="8" vgap="8" prefWrapLength="680"/>
                 <HBox spacing="12" alignment="CENTER_LEFT">
                     <Label text="Accent" styleClass="field-label" minWidth="98"/>
                     <HBox fx:id="swatches" spacing="10"/>
@@ -42,9 +42,9 @@
                     <Label text="List spacing" styleClass="field-label"/>
                     <ComboBox fx:id="density" accessibleText="List spacing" prefWidth="142"/>
                 </HBox>
-                <HBox spacing="18">
+                <HBox spacing="12" alignment="CENTER_LEFT">
                     <CheckBox fx:id="rounded" text="Rounded corners"/>
-                    <CheckBox fx:id="largeText" text="Larger text"/>
+                    <Label text="Text size" styleClass="field-label"/><ComboBox fx:id="textSize" accessibleText="Text size" prefWidth="100"/>
                     <CheckBox fx:id="landscape" text="Scenic header"/>
                     <CheckBox fx:id="liveScenery" text="Live scenery">
                         <tooltip><Tooltip text="Stars, clouds and ripples in Glide mode"/></tooltip>
@@ -77,6 +77,7 @@
                 </HBox>
                 <CheckBox fx:id="previewDetails" text="Open item details automatically on wide screens"/>
                 <CheckBox fx:id="showWebsites" text="Show website addresses in the list"/>
+                <CheckBox fx:id="showColumns" text="Keep category and date columns beside the details panel"/>
                 <CheckBox fx:id="showCounts" text="Show counts in the sidebar"/>
                 <HBox spacing="9" alignment="CENTER_LEFT" styleClass="shortcuts">
                     <Label text="Ctrl F" styleClass="keycap"/><Label text="Search" styleClass="muted,small"/>

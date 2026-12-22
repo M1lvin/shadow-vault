@@ -31,6 +31,14 @@ public final class BackupService {
     }
 
     public AuthService.Status restore(Session session, Path source) throws IOException, SQLException {
+        return restore(session, inspect(session, source));
+    }
+
+    public BackupDao.Preview inspect(Session session, Path source) throws IOException, SQLException {
+        return files.inspect(source, () -> requireCurrent(session));
+    }
+
+    public AuthService.Status restore(Session session, BackupDao.Preview source) throws IOException, SQLException {
         long lockedUntil = files.restore(source, () -> requireCurrent(session), auth::logout);
         if (library != null) library.restored();
         return new AuthService.Status(true, lockedUntil);

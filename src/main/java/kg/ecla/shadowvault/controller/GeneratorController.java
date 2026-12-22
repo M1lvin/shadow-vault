@@ -21,6 +21,7 @@ final class GeneratorController implements AutoCloseable {
     private final Consumer<String> use;
     private final Runnable dismiss;
     private String password;
+    private Runnable cancelGeneration;
     private RevealTimer timer;
     private Preferences prefs;
 
@@ -37,6 +38,10 @@ final class GeneratorController implements AutoCloseable {
             syncDefaults(next);
         }
         prefs = next;
+        conceal();
+    }
+
+    void conceal() {
         timer.stop();
         display();
     }
@@ -50,6 +55,10 @@ final class GeneratorController implements AutoCloseable {
     @FXML private void initialize() {
         syncDefaults(prefs);
         timer = new RevealTimer(toggleGenerated, this::display);
+        generatorLength.textProperty().addListener((_, _, _) -> optionsChanged());
+        for (var group : new CheckBox[]{upper, lower, digits, symbols}) {
+            group.selectedProperty().addListener((_, _, _) -> optionsChanged());
+        }
         generatorTitle.setGraphic(Glyph.KEY.icon());
         for (int length : new int[]{12, 16, 20, 24, 32}) {
             String value = Integer.toString(length);
@@ -75,6 +84,19 @@ final class GeneratorController implements AutoCloseable {
     }
 
     void focus() { generatorLength.requestFocus(); }
+
+    private void optionsChanged() {
+        if (password == null && cancelGeneration == null) {
+            if (generatorStatus.getStyleClass().contains("error")) message("", false);
+            return;
+        }
+        if (cancelGeneration != null) cancelGeneration.run();
+        cancelGeneration = null;
+        generate.setDisable(false);
+        password = null;
+        conceal();
+        message("Settings changed. Generate a new password.", false);
+    }
 
     @FXML private void generate() {
         timer.stop();
@@ -103,12 +125,14 @@ final class GeneratorController implements AutoCloseable {
         }
         generate.setDisable(true);
         message("Generating…", false);
-        tasks.run(() -> PasswordGenerator.generate(length, groups), value -> {
+        cancelGeneration = tasks.run(() -> PasswordGenerator.generate(length, groups), value -> {
+            cancelGeneration = null;
             password = value;
             generate.setDisable(false);
             display();
             message("Password generated. " + length + " characters.", false);
         }, error -> {
+            cancelGeneration = null;
             generate.setDisable(false);
             message("Could not generate a password. Try again.", true);
         }, true);
@@ -134,7 +158,9 @@ final class GeneratorController implements AutoCloseable {
     }
 
     @FXML private void copy() {
-        if (password != null) message(clipboard.copy(password), false);
+        if (password == null) return;
+        String feedback = clipboard.copy(password);
+        message(feedback, !feedback.startsWith("Copied."));
     }
 
     @FXML private void use() {
@@ -148,6 +174,7 @@ final class GeneratorController implements AutoCloseable {
 
     @Override public void close() {
         tasks.close();
+        cancelGeneration = null;
         if (timer != null) timer.stop();
         password = null;
         if (generated != null) display();

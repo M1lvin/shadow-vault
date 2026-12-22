@@ -16,7 +16,7 @@ import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.service.AuthService;
 
 final class AuthController {
-    @FXML private StackPane poster;
+    @FXML private StackPane poster, lockMark;
     @FXML private VBox form, confirmGroup;
     @FXML private Label heading, subtitle, message, hint;
     @FXML private Label usernameMark, passwordMark, confirmationMark, capsWarning;
@@ -64,8 +64,17 @@ final class AuthController {
             Platform.runLater(art::shootingStar);
         }
         Appearance.enter(form, prefs.motion(), 0, 16);
+        lockMark.getChildren().add((registering ? Glyph.SHIELD : Glyph.LOCK).icon());
+        if (prefs.motion() == kg.ecla.shadowvault.model.Preferences.Motion.GLIDE) {
+            var turn = new javafx.animation.RotateTransition(Duration.millis(510), lockMark);
+            turn.setFromAngle(-20);
+            turn.setToAngle(0);
+            turn.setInterpolator(javafx.animation.Interpolator.SPLINE(.2, .85, .3, 1));
+            turn.play();
+        }
+        Appearance.enter(lockMark, prefs.motion(), 0, -10);
         heading.setText(registering ? "Create your vault" : "Welcome back");
-        subtitle.setText(registering ? "Set up your private vault on this device." : "Sign in to unlock your local vault.");
+        subtitle.setText(registering ? "Set up your private vault on this device." : "Your vault is locked. Sign in to continue.");
         confirmGroup.setManaged(registering);
         confirmGroup.setVisible(registering);
         password.setPromptText(registering ? "At least 8 characters" : "Enter your master password");

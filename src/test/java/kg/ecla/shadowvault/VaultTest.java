@@ -191,6 +191,20 @@ class VaultTest {
         assertEquals(beforeLogin, encrypted(loginId));
     }
 
+    @Test void searchMatchesUnicodeMetadataAcrossCaseAndCanonicalForms() throws Exception {
+        register();
+        var s = login();
+        UUID memo = vault.create(s, new NoteData("Мой Cafe\u0301 %_План", Category.NONE, "Скрытый текст"));
+        UUID login = vault.create(s, new LoginData("Example", "https://example.test/САЙТ",
+                new Category(2, "Work"), "Скрытый логин", "Скрытый пароль", ""));
+        assertEquals(memo, vault.list(s, "МОИ\u0306 CAFÉ", Category.NONE, true).items().getFirst().id());
+        assertEquals(memo, vault.list(s, "%_план", Category.ALL).items().getFirst().id());
+        assertEquals(login, vault.list(s, "сайт", Category.ALL).items().getFirst().id());
+        assertTrue(vault.list(s, "сайт", Category.NONE).items().isEmpty());
+        assertTrue(vault.list(s, "сайт", Category.ALL, true).items().isEmpty());
+        assertTrue(vault.list(s, "скрытый", Category.ALL).items().isEmpty());
+    }
+
     @Test void secureNotesAreEncryptedSearchableByTitleAndPersistAcrossReopen() throws Exception {
         register();
         var s = login();
@@ -376,6 +390,24 @@ class VaultTest {
         vault.delete(second, id);
         assertEquals(0, vault.list(second, "", Category.ALL).total());
         assertThrows(SQLException.class, () -> vault.delete(second, id));
+    }
+
+    @Test void truncatedOrMissingDatabaseIsNotSilentlyRecreated() throws Exception {
+        Path truncated = Files.createFile(temp.resolve("truncated.db"));
+        try (var other = new Database(truncated)) {
+            assertThrows(SQLException.class, other::open);
+        }
+        assertEquals(0, Files.size(truncated));
+        register();
+        var session = login();
+        Path moved = Files.move(file, file.resolveSibling("moved.db"));
+        assertThrows(SQLException.class, () -> vault.list(session, "", Category.ALL));
+        assertTrue(Files.notExists(file));
+        assertThrows(java.io.IOException.class, () -> new BackupService(new BackupDao(db), auth)
+                .create(session, temp.resolve("out.db")));
+        assertTrue(Files.notExists(file));
+        Files.move(moved, file);
+        assertTrue(auth.status().registered());
     }
 
     @Test void damagedFileIsNeverRecreated() throws Exception {

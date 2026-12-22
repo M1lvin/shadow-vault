@@ -5,21 +5,22 @@
     <Label text="Backup &amp; Restore" styleClass="heading"/>
     <Label text="Save a copy of the vault database. The copy includes accounts, categories and encrypted entries."
            styleClass="muted" wrapText="true"/>
-    <HBox spacing="10">
+    <HBox fx:id="backupActions" spacing="10">
         <Button fx:id="createBackup" text="Create backup" onAction="#create" styleClass="primary"/>
         <Button fx:id="chooseRestore" text="Choose backup to restore" onAction="#restore"/>
     </HBox>
     <VBox fx:id="restoreConfirmation" spacing="10" visible="false" managed="false" styleClass="count-tile">
         <Label text="Replace the current vault?" styleClass="subheading" wrapText="true"/>
         <Label fx:id="restoreName" styleClass="field-label" wrapText="true" maxHeight="52"/>
-        <Label text="Restoring replaces the current account and all entries. You will sign in with the account and master password from the backup."
-               styleClass="muted" wrapText="true"/>
+        <Label fx:id="restoreInfo" styleClass="muted,small" wrapText="true"/>
+        <Label text="You will need the account and master password from this backup to sign in." wrapText="true"/>
+        <Label text="Before replacing all entries, a copy of your current vault will be saved in your .shadowvault folder as before-restore-*.db." styleClass="muted" wrapText="true"/>
         <HBox spacing="10" alignment="CENTER_RIGHT">
-            <Button fx:id="cancelRestore" text="Cancel restore" onAction="#cancel" defaultButton="true"/>
+            <Button fx:id="cancelRestore" text="Cancel" onAction="#cancel" defaultButton="true"/>
             <Button fx:id="confirmRestore" text="Replace vault" onAction="#confirm" styleClass="danger"/>
         </HBox>
     </VBox>
-    <Label fx:id="backupStatus" styleClass="muted" minHeight="38" wrapText="true"/>
+    <Label fx:id="backupStatus" styleClass="muted" minHeight="-Infinity" wrapText="true"/>
     <HBox alignment="CENTER_RIGHT">
         <Button fx:id="closeBackup" text="Close" onAction="#closeDialog" cancelButton="true"/>
     </HBox>

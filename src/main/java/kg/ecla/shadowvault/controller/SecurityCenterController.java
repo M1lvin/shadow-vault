@@ -67,7 +67,7 @@ final class SecurityCenterController implements AutoCloseable {
             refreshAudit.setDisable(false);
             auditStatus.getStyleClass().add("error");
             auditStatus.setText("Password check failed. Check the vault file and try Refresh.");
-        });
+        }, true);
     }
 
     private void display(SecurityReport report) {
