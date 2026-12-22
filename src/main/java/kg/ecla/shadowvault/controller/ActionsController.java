@@ -21,19 +21,22 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 
 final class ActionsController {
-    record Action(String title, String key, Runnable open) {
+    record Action(String title, String key, Runnable open, Item item) {
+        Action(String title, String key, Runnable open) { this(title, key, open, null); }
         @Override public String toString() { return title; }
     }
 
     @FXML private TextField actionSearch;
     @FXML private ListView<Action> actionResults;
+    private final java.util.function.BiConsumer<Item, Boolean> copy;
     private final List<Action> actions;
     private final Runnable dismiss;
     private final PauseTransition delay = new PauseTransition(Duration.millis(150));
     private Tasks lookup;
     private Runnable cancel = () -> {};
 
-    ActionsController(List<Action> actions, Runnable dismiss) {
+    ActionsController(List<Action> actions, Runnable dismiss, java.util.function.BiConsumer<Item, Boolean> copy) {
+        this.copy = copy;
         this.actions = actions;
         this.dismiss = dismiss;
     }
@@ -56,11 +59,19 @@ final class ActionsController {
             String text = actionSearch.getText().strip();
             cancel = tasks.run(() -> service.list(session, text, Category.ALL).items().stream()
                     .limit(12).toList(), results -> {
-                for (var item : results) actionResults.getItems().add(new Action(item.title(),
-                        item.type() == EntryType.LOGIN ? "Login" : "Note", () -> open.accept(item)));
-                if (actionResults.getSelectionModel().isEmpty()) actionResults.getSelectionModel().selectFirst();
+                var items = results.stream().map(item -> new Action(item.title(),
+                        item.type() == EntryType.LOGIN ? "Login" : "Note", () -> open.accept(item), item)).toList();
+                if (items.isEmpty()) return;
+                boolean moved = actionResults.getSelectionModel().getSelectedIndex() > 0;
+                actionResults.getItems().addAll(0, items);
+                if (!moved) {
+                    actionResults.getSelectionModel().selectFirst();
+                    actionResults.scrollTo(0);
+                }
+                actionResults.refresh();
             }, _ -> actionResults.setPlaceholder(new Label("Could not search items.")), true);
         });
+        delay.playFromStart();
     }
 
     void close() {
@@ -73,6 +84,14 @@ final class ActionsController {
     private void navigate(KeyEvent event) {
         var selection = actionResults.getSelectionModel();
         switch (event.getCode()) {
+            case C -> {
+                Action chosen = selection.getSelectedItem();
+                if (!event.isShortcutDown() || event.isAltDown() || chosen == null || chosen.item() == null
+                        || chosen.item().type() != EntryType.LOGIN
+                        || (!event.isShiftDown() && !actionSearch.getSelectedText().isEmpty())) return;
+                event.consume();
+                copy.accept(chosen.item(), event.isShiftDown());
+            }
             case DOWN -> selection.selectNext();
             case UP -> selection.selectPrevious();
             case ENTER -> {
@@ -103,7 +122,7 @@ final class ActionsController {
         }).sorted(java.util.Comparator.comparing(a -> !normalize(a.title()).startsWith(needle))).toList());
         actionResults.getSelectionModel().selectFirst();
         actionResults.scrollTo(0);
-        if (lookup != null && !needle.isBlank() && needle.length() <= 2048) delay.playFromStart();
+        if (lookup != null && needle.length() <= 2048) delay.playFromStart();
     }
 
     private static final class ActionCell extends ListCell<Action> {
@@ -111,7 +130,12 @@ final class ActionsController {
         private final Region gap = new Region();
         private final HBox content = new HBox(10, title, gap, key);
 
+        private final Label group = new Label();
+        private final javafx.scene.layout.VBox block = new javafx.scene.layout.VBox(4, group, content);
+
         ActionCell() {
+            group.getStyleClass().addAll("small", "muted", "field-label");
+            content.setMinHeight(28);
             HBox.setHgrow(gap, Priority.ALWAYS);
             title.setMinWidth(0);
             key.setMinWidth(Region.USE_PREF_SIZE);
@@ -127,7 +151,15 @@ final class ActionsController {
             super.updateItem(item, empty);
             title.setText(empty ? "" : item.title());
             key.setText(empty ? "" : item.key());
-            setGraphic(empty ? null : content);
+            int index = getIndex();
+            boolean first = !empty && index >= 0 && (index == 0 || (index < getListView().getItems().size()
+                    && getListView().getItems().get(index - 1).item() != null && item.item() == null));
+            group.setManaged(first);
+            group.setVisible(first);
+            group.setText(!first ? "" : item.item() == null ? "Actions" : "Items");
+            title.setGraphic(empty ? null : (item.item() == null ? Glyph.AUTO :
+                    item.item().type() == EntryType.LOGIN ? Glyph.KEY : Glyph.PAPER).icon());
+            setGraphic(empty ? null : block);
             setAccessibleText(empty ? "" : item.title());
         }
     }

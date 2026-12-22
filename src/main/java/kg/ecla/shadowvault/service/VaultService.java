@@ -74,6 +74,10 @@ public final class VaultService {
         });
     }
 
+    public String loginLabel(Session session, UUID id) throws SQLException {
+        return run(session, c -> entries.loginLabel(c, session.crypto(), id));
+    }
+
     public EntryData read(Session session, UUID id) throws SQLException {
         return run(session, c -> entries.read(c, session.crypto(), id));
     }

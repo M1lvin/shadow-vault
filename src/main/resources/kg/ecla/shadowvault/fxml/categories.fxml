@@ -2,8 +2,8 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.SVGPath?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="content-area" spacing="20" minWidth="0">
-    <HBox alignment="CENTER_LEFT" spacing="12">
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="gap-16,content-area" minWidth="0">
+    <HBox styleClass="gap-12" alignment="CENTER_LEFT">
         <Label text="Categories" styleClass="heading"/>
         <Label fx:id="categoryCount" styleClass="chip"/>
         <Region HBox.hgrow="ALWAYS"/>
@@ -13,29 +13,29 @@
         </Button>
     </HBox>
     <Label fx:id="categoryStatus" text="Loading categories…" styleClass="muted" wrapText="true"/>
-    <HBox spacing="16" VBox.vgrow="ALWAYS" minHeight="0">
+    <HBox styleClass="gap-16" VBox.vgrow="ALWAYS" minHeight="0">
         <StackPane minWidth="0" HBox.hgrow="ALWAYS" styleClass="panel">
             <TableView fx:id="categoryTable" fixedCellSize="58" minWidth="0" accessibleText="Categories">
                 <columns>
-                    <TableColumn fx:id="groupColumn" text="CATEGORY" minWidth="170" sortable="false" reorderable="false"/>
-                    <TableColumn fx:id="countColumn" text="ITEMS" minWidth="82" maxWidth="90" sortable="false" reorderable="false"/>
+                    <TableColumn fx:id="groupColumn" text="Category" minWidth="170" sortable="false" reorderable="false"/>
+                    <TableColumn fx:id="countColumn" text="Items" minWidth="82" maxWidth="90" sortable="false" reorderable="false"/>
                 </columns>
                 <placeholder><Label text="No categories yet" styleClass="muted"/></placeholder>
             </TableView>
         </StackPane>
-        <VBox fx:id="categoryDetails" styleClass="details" spacing="18" minHeight="0" minWidth="304" maxWidth="304" prefWidth="304">
-            <Label text="CATEGORY DETAILS" styleClass="eyebrow"/>
+        <VBox fx:id="categoryDetails" styleClass="gap-16,details" minHeight="0" minWidth="304" maxWidth="304" prefWidth="304">
+            <Label text="Category details" styleClass="eyebrow"/>
             <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" minHeight="0">
-                <VBox spacing="16" styleClass="details-body">
+                <VBox styleClass="gap-16,details-body">
                     <Label fx:id="categoryBadge"/>
                     <Label fx:id="groupName" styleClass="subheading" wrapText="true" minHeight="-Infinity"/>
                     <Label fx:id="groupDescription" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
-                    <HBox spacing="12">
-                        <VBox styleClass="count-tile" spacing="4" HBox.hgrow="ALWAYS" prefWidth="100">
+                    <HBox styleClass="gap-12">
+                        <VBox styleClass="gap-4,count-tile" HBox.hgrow="ALWAYS" prefWidth="100">
                             <Label fx:id="loginCount" styleClass="subheading"/>
                             <Label text="Logins" styleClass="muted,small"/>
                         </VBox>
-                        <VBox styleClass="count-tile" spacing="4" HBox.hgrow="ALWAYS" prefWidth="100">
+                        <VBox styleClass="gap-4,count-tile" HBox.hgrow="ALWAYS" prefWidth="100">
                             <Label fx:id="noteCount" styleClass="subheading"/>
                             <Label text="Notes" styleClass="muted,small"/>
                         </VBox>
@@ -43,7 +43,7 @@
                 </VBox>
             </ScrollPane>
             <Button fx:id="showGroup" text="View items" onAction="#view" maxWidth="Infinity"/>
-            <HBox spacing="10">
+            <HBox styleClass="gap-8">
                 <Button fx:id="editCategory" text="Edit" onAction="#edit" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
                 <Button fx:id="deleteCategory" text="Delete" styleClass="danger" onAction="#delete" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
             </HBox>

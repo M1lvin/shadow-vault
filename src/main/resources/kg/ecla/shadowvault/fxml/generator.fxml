@@ -1,22 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" spacing="16" styleClass="dialog-card" maxWidth="638" maxHeight="-Infinity">
-    <Label fx:id="generatorTitle" text="Password Generator" styleClass="heading"/>
-    <HBox alignment="CENTER_LEFT" spacing="12">
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="gap-12,dialog-card" maxWidth="638" maxHeight="-Infinity">
+    <Label fx:id="generatorTitle" text="Password generator" styleClass="heading"/>
+    <HBox styleClass="gap-12" alignment="CENTER_LEFT">
         <Label text="Length (8–64)" styleClass="field-label"/>
         <TextField fx:id="generatorLength" text="20" prefWidth="80" accessibleText="Password length"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <HBox fx:id="quickLengths" spacing="5" alignment="CENTER_RIGHT"/>
+        <HBox styleClass="gap-4" fx:id="quickLengths" alignment="CENTER_RIGHT"/>
     </HBox>
-    <GridPane hgap="28" vgap="14">
+    <Slider fx:id="lengthSlider" min="8" max="64" value="20" blockIncrement="1" majorTickUnit="8" minorTickCount="7" snapToTicks="true" accessibleText="Password length"/>
+    <GridPane hgap="32" vgap="12">
         <CheckBox fx:id="upper" text="Uppercase (A–Z)" selected="true"/>
         <CheckBox fx:id="lower" text="Lowercase (a–z)" selected="true" GridPane.columnIndex="1"/>
         <CheckBox fx:id="digits" text="Digits (0–9)" selected="true" GridPane.rowIndex="1"/>
         <CheckBox fx:id="symbols" text="Symbols" selected="true" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
     </GridPane>
-    <Label fx:id="generated" styleClass="generated-password" wrapText="true" maxWidth="Infinity" minHeight="64"/>
-    <HBox spacing="8" styleClass="generator-actions">
+    <HBox styleClass="gap-12" alignment="CENTER_LEFT">
+        <CheckBox fx:id="excludeSimilar" text="Exclude similar characters (0 O o 1 I l)"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Label fx:id="entropy" styleClass="chip" accessibleText="Estimated entropy">
+            <tooltip><Tooltip text="Estimated entropy in bits for uniform generation with the selected rules"/></tooltip>
+        </Label>
+    </HBox>
+    <Label fx:id="generated" styleClass="radius-8,generated-password" wrapText="true" maxWidth="Infinity" minHeight="64"/>
+    <HBox styleClass="gap-8,generator-actions">
         <Button fx:id="generate" text="Generate" onAction="#generate" styleClass="primary"/>
         <Button fx:id="toggleGenerated" text="Show" onAction="#toggle"/>
         <Button fx:id="copyGenerated" text="Copy" onAction="#copy"/>

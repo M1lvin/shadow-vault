@@ -12,7 +12,10 @@ import kg.ecla.shadowvault.service.PasswordGenerator.Group;
 
 final class GeneratorController implements AutoCloseable {
     @FXML private TextField generatorLength;
-    @FXML private CheckBox upper, lower, digits, symbols;
+    @FXML private CheckBox upper, lower, digits, symbols, excludeSimilar;
+    @FXML private Slider lengthSlider;
+    @FXML private Label entropy;
+    private boolean syncing;
     @FXML private Label generatorTitle, generated, generatorStatus;
     @FXML private HBox quickLengths;
     @FXML private Button generate, toggleGenerated, copyGenerated, useGenerated, closeGenerator;
@@ -55,8 +58,21 @@ final class GeneratorController implements AutoCloseable {
     @FXML private void initialize() {
         syncDefaults(prefs);
         timer = new RevealTimer(toggleGenerated, this::display);
-        generatorLength.textProperty().addListener((_, _, _) -> optionsChanged());
-        for (var group : new CheckBox[]{upper, lower, digits, symbols}) {
+        lengthSlider.setValue(prefs.length());
+        lengthSlider.valueProperty().addListener((_, _, value) -> {
+            if (!syncing) generatorLength.setText(Long.toString(Math.round(value.doubleValue())));
+        });
+        generatorLength.textProperty().addListener((_, _, text) -> {
+            syncing = true;
+            try {
+                int value = Integer.parseInt(text.strip());
+                if (value >= 8 && value <= 64) lengthSlider.setValue(value);
+            } catch (NumberFormatException ignored) {
+                // A partially typed length is validated before generation.
+            } finally { syncing = false; }
+            optionsChanged();
+        });
+        for (var group : new CheckBox[]{upper, lower, digits, symbols, excludeSimilar}) {
             group.selectedProperty().addListener((_, _, _) -> optionsChanged());
         }
         generatorTitle.setGraphic(Glyph.KEY.icon());
@@ -70,22 +86,42 @@ final class GeneratorController implements AutoCloseable {
                     button.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("chosen"), value.equals(current)));
             quickLengths.getChildren().add(button);
         }
-        useGenerated.setVisible(use != null);
-        useGenerated.setManaged(use != null);
-        closeGenerator.setVisible(use != null);
-        closeGenerator.setManaged(use != null);
-        generate.setDefaultButton(use != null);
+        if (dismiss == null) useGenerated.setText("Use in new login");
+        closeGenerator.setVisible(dismiss != null);
+        closeGenerator.setManaged(dismiss != null);
+        generate.setDefaultButton(dismiss != null);
         symbols.setTooltip(new Tooltip(Group.SYMBOLS.alphabet()));
         generatorLength.setOnAction(event -> {
             if (!generate.isDisabled()) generate();
             event.consume();
         });
+        updateEstimate();
         display();
+    }
+
+    private EnumSet<Group> groups() {
+        var selected = EnumSet.noneOf(Group.class);
+        if (upper.isSelected()) selected.add(Group.UPPER);
+        if (lower.isSelected()) selected.add(Group.LOWER);
+        if (digits.isSelected()) selected.add(Group.DIGITS);
+        if (symbols.isSelected()) selected.add(Group.SYMBOLS);
+        return selected;
+    }
+
+    private void updateEstimate() {
+        try {
+            int size = Integer.parseInt(generatorLength.getText().strip());
+            double bits = PasswordGenerator.entropyBits(size, groups(), excludeSimilar.isSelected());
+            entropy.setText("≈ " + Math.round(bits) + " bits");
+        } catch (IllegalArgumentException invalid) {
+            entropy.setText("— bits");
+        }
     }
 
     void focus() { generatorLength.requestFocus(); }
 
     private void optionsChanged() {
+        updateEstimate();
         if (password == null && cancelGeneration == null) {
             if (generatorStatus.getStyleClass().contains("error")) message("", false);
             return;
@@ -115,9 +151,8 @@ final class GeneratorController implements AutoCloseable {
             generatorLength.requestFocus();
             return;
         }
-        var groups = EnumSet.noneOf(Group.class);
-        Map.of(Group.UPPER, upper, Group.LOWER, lower, Group.DIGITS, digits, Group.SYMBOLS, symbols)
-                .forEach((group, box) -> { if (box.isSelected()) groups.add(group); });
+        var groups = groups();
+        boolean exclude = excludeSimilar.isSelected();
         if (groups.isEmpty()) {
             message("Select at least one character group.", true);
             upper.requestFocus();
@@ -125,9 +160,10 @@ final class GeneratorController implements AutoCloseable {
         }
         generate.setDisable(true);
         message("Generating…", false);
-        cancelGeneration = tasks.run(() -> PasswordGenerator.generate(length, groups), value -> {
+        cancelGeneration = tasks.run(() -> PasswordGenerator.generate(length, groups, exclude), value -> {
             cancelGeneration = null;
             password = value;
+            timer.toggle(prefs.revealSeconds());
             generate.setDisable(false);
             display();
             message("Password generated. " + length + " characters.", false);
@@ -166,7 +202,7 @@ final class GeneratorController implements AutoCloseable {
     @FXML private void use() {
         if (password != null && use != null) {
             use.accept(password);
-            dismiss.run();
+            if (dismiss != null) dismiss.run();
         }
     }
 

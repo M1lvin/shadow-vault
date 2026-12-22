@@ -13,7 +13,8 @@ final class DetailsController {
     @FXML private Label title, website, category, password, login, note, detailsHeading, noteLabel, copyStatus;
     @FXML private Label detailBadge, websiteLabel, loginLabel, passwordLabel;
     @FXML private VBox credentials;
-    @FXML private Button openWebsite, reveal, close, edit, delete, copyWebsite, copyLogin, copySaved, detailStar;
+    @FXML private javafx.scene.control.MenuItem delete;
+    @FXML private Button openWebsite, reveal, close, edit, copyWebsite, copyLogin, copySaved, detailStar;
     private final VaultController vault;
     private final UUID id;
     private final boolean inDialog;
@@ -51,7 +52,7 @@ final class DetailsController {
         if (data instanceof NoteData) {
             credentials.setManaged(false);
             credentials.setVisible(false);
-            detailsHeading.setText("SECURE NOTE");
+            detailsHeading.setText("Secure note");
             noteLabel.setText("Content");
             note.getStyleClass().add("note-body");
             edit.setText("Edit note");

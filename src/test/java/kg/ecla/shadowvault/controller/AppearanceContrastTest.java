@@ -25,10 +25,10 @@ class AppearanceContrastTest {
         for (var theme : Theme.values()) {
             var palette = palette(css, theme);
             var surfaces = List.of("bg", "side", "raised", "panel", "selected", "hover");
-            for (String text : List.of("text", "muted", "good", "bad", "warning")) {
+            for (String text : List.of("text", "muted", "success", "danger", "warning")) {
                 for (String bg : surfaces) check(theme, palette.get(text), palette.get(bg));
             }
-            check(theme, palette.get("bad"), palette.get("danger"));
+            check(theme, palette.get("danger"), palette.get("danger-bg"));
             for (var choice : Accent.values()) {
                 if (choice == Accent.AUTO) continue;
                 var accent = Color.web(Appearance.accent(theme, choice));

@@ -21,8 +21,7 @@ import static kg.ecla.shadowvault.model.DashboardLayout.Block.*;
 /** Only searchable item metadata and counts are rendered here. */
 final class DashboardController implements AutoCloseable {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH);
-    @FXML private StackPane horizon;
-    @FXML private VBox headline;
+    @FXML private HBox headline;
     @FXML private TextField dashSearch;
     @FXML private Label dashHint;
     @FXML private ScrollPane dashboardPage;
@@ -34,7 +33,7 @@ final class DashboardController implements AutoCloseable {
     @FXML private VBox board, leftColumn, rightColumn, favoritesPanel, recentPanel, securityPanel,
             backupPanel, actionsPanel, categoriesPanel, categoryRows, blankBoard;
     @FXML private GridPane columns;
-    @FXML private Button customizeDashboard, addDashBlocks, dashGenerator, dashCategory, dashLock, dashManage;
+    @FXML private Button addDashBlocks, dashGenerator, dashCategory, dashLock, dashManage;
     @FXML private Label actionsHeading, categoriesHeading;
     @FXML private VBox recentRows;
     @FXML private Arc auditArc;
@@ -47,7 +46,7 @@ final class DashboardController implements AutoCloseable {
     private Map<Block, Node> blocks;
     private DashboardLayout layout;
     private List<CategorySummary> categories = List.of();
-    private Landscape art;
+    private boolean previewOnly;
     private Runnable cancelItems = () -> {}, cancelAudit = () -> {};
     private List<Item> items = List.of();
     private boolean ready;
@@ -62,8 +61,6 @@ final class DashboardController implements AutoCloseable {
 
     @FXML private void initialize() {
         var p = vault.preferences();
-        art = new Landscape(Landscape.Size.BANNER, p.theme(), p.rounded());
-        horizon.getChildren().addFirst(art);
         dashHint.visibleProperty().bind(dashSearch.widthProperty().greaterThan(235));
         dashSearch.textProperty().addListener((_, _, text) -> {
             if (!text.isEmpty()) vault.searchFromDashboard(this, text);
@@ -85,11 +82,6 @@ final class DashboardController implements AutoCloseable {
         seeRecent.setOnAction(_ -> vault.recent());
         reviewSecurity.setOnAction(_ -> vault.securityCenter());
         dashBackup.setOnAction(_ -> vault.backup());
-        customizeDashboard.setGraphic(Glyph.SLIDERS.icon());
-        customizeDashboard.setTooltip(new Tooltip("Customize dashboard"));
-        customizeDashboard.setOnAction(_ -> vault.customizeDashboard());
-        horizon.widthProperty().addListener((_, _, width) -> customizeDashboard.setContentDisplay(
-                width.doubleValue() < 860 ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.LEFT));
         addDashBlocks.setGraphic(Glyph.PLUS.icon());
         addDashBlocks.setOnAction(_ -> vault.customizeDashboard());
         actionsHeading.setGraphic(Glyph.AUTO.icon());
@@ -108,7 +100,6 @@ final class DashboardController implements AutoCloseable {
         preview(p);
     }
 
-    void focusCustomize() { customizeDashboard.requestFocus(); }
 
     void applyLayout(DashboardLayout next) {
         var previous = layout;
@@ -223,14 +214,8 @@ final class DashboardController implements AutoCloseable {
     }
 
     void preview(Preferences p) {
-        art.setTheme(p.theme(), p.rounded());
-        art.setManaged(p.landscape());
-        art.setVisible(p.landscape());
-        art.live(p);
-        horizon.getStyleClass().remove("scenic");
-        if (p.landscape()) horizon.getStyleClass().add("scenic");
         String date = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH).format(LocalDate.now(clock));
-        today.setText("DASHBOARD   /   " + date.toUpperCase(Locale.ENGLISH));
+        today.setText(date);
         welcome.setText(vault.greeting());
         if (ready) {
             render(p);
@@ -239,6 +224,11 @@ final class DashboardController implements AutoCloseable {
     }
 
     boolean ready() { return ready; }
+
+    void refreshPreview() {
+        previewOnly = true;
+        refresh();
+    }
 
     void refresh() {
         cancelItems.run();
@@ -259,7 +249,8 @@ final class DashboardController implements AutoCloseable {
         }, result -> {
             items = result.items();
             ready = true;
-            vault.dashboardLoaded(result);
+            if (previewOnly) updateCategories(result.groups(), vault.preferences());
+            else vault.dashboardLoaded(result);
             dashLogin.setDisable(false);
             dashNote.setDisable(false);
             render(vault.preferences());
@@ -280,8 +271,9 @@ final class DashboardController implements AutoCloseable {
             int total = report.checked();
             int clear = total - report.attention();
             checkedTotal.setText(String.valueOf(total));
-            clearTotal.setText(clear + " unflagged");
-            flaggedTotal.setText(report.attention() + " flagged");
+            clearTotal.setText(report.weak() + " weak");
+            flaggedTotal.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("attention"), report.attention() > 0);
+            flaggedTotal.setText(report.attention() == 0 ? "No issues found" : report.attention() + " flagged");
             reuseTotal.setText(report.reused() + " reused");
             auditArc.setLength(total == 0 ? 0 : -360.0 * clear / total);
             auditTrack.getStyleClass().remove("attention");
@@ -332,7 +324,8 @@ final class DashboardController implements AutoCloseable {
 
     private static void metric(Button button, Glyph glyph, String name, long count) {
         button.setGraphic(glyph.icon());
-        button.setText(count + " " + (count == 1 ? name.substring(0, name.length() - 1) : name));
+        button.setText(name);
+        button.setTooltip(new Tooltip(name + " · " + count));
         button.setAccessibleText(name + ", " + count);
     }
 

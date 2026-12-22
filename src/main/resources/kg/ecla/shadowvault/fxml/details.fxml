@@ -2,9 +2,9 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.SVGPath?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="details" spacing="12" minHeight="0">
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="gap-12,details" minHeight="0">
     <HBox alignment="CENTER_LEFT">
-        <Label fx:id="detailsHeading" text="LOGIN DETAILS" styleClass="eyebrow"/>
+        <Label fx:id="detailsHeading" text="Login details" styleClass="eyebrow"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="detailStar" onAction="#toggleFavorite"/>
         <Button fx:id="close" onAction="#dismiss" styleClass="ghost" accessibleText="Close details">
@@ -13,16 +13,16 @@
         </Button>
     </HBox>
     <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" minHeight="0">
-        <VBox spacing="12" styleClass="details-body">
-            <HBox spacing="12" styleClass="identity" alignment="CENTER_LEFT">
+        <VBox styleClass="gap-12,details-body">
+            <HBox styleClass="gap-12,identity" alignment="CENTER_LEFT">
                 <Label fx:id="detailBadge"/>
-                <VBox spacing="5" minWidth="0" HBox.hgrow="ALWAYS">
+                <VBox styleClass="gap-4" minWidth="0" HBox.hgrow="ALWAYS">
                     <Label fx:id="title" wrapText="true" styleClass="subheading" minHeight="-Infinity"/>
                     <Label fx:id="category" wrapText="true" minHeight="-Infinity"/>
                 </VBox>
             </HBox>
-            <VBox fx:id="credentials" spacing="12">
-                <VBox spacing="4" styleClass="detail-field">
+            <VBox styleClass="gap-12" fx:id="credentials">
+                <VBox styleClass="gap-4,detail-field">
                     <HBox alignment="CENTER_LEFT">
                         <Label fx:id="websiteLabel" text="Website" styleClass="muted"/>
                         <Region HBox.hgrow="ALWAYS"/>
@@ -33,7 +33,7 @@
                     </HBox>
                     <Label fx:id="website" wrapText="true" minHeight="-Infinity"/>
                 </VBox>
-                <VBox spacing="4" styleClass="detail-field">
+                <VBox styleClass="gap-4,detail-field">
                     <HBox alignment="CENTER_LEFT">
                         <Label fx:id="loginLabel" text="Login" styleClass="muted"/>
                         <Region HBox.hgrow="ALWAYS"/>
@@ -41,7 +41,7 @@
                     </HBox>
                     <Label fx:id="login" wrapText="true" minHeight="-Infinity"/>
                 </VBox>
-                <VBox spacing="4" styleClass="detail-field">
+                <VBox styleClass="gap-4,detail-field">
                     <HBox alignment="CENTER_LEFT">
                         <Label fx:id="passwordLabel" text="Password" styleClass="muted"/>
                         <Region HBox.hgrow="ALWAYS"/>
@@ -52,14 +52,16 @@
                 </VBox>
                 <Label fx:id="copyStatus" styleClass="muted,small" wrapText="true" minHeight="-Infinity"/>
             </VBox>
-            <VBox spacing="5">
+            <VBox styleClass="gap-4">
                 <Label fx:id="noteLabel" text="Note" styleClass="muted"/>
                 <Label fx:id="note" wrapText="true" minHeight="-Infinity"/>
             </VBox>
         </VBox>
     </ScrollPane>
-    <HBox spacing="10">
+    <HBox styleClass="gap-8">
         <Button fx:id="edit" text="Edit item" onAction="#edit" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="secondary"/>
-        <Button fx:id="delete" text="Delete" onAction="#delete" styleClass="danger"/>
+        <MenuButton fx:id="itemMore" text="⋯" accessibleText="More actions" styleClass="item-more">
+            <items><MenuItem fx:id="delete" text="Delete…" onAction="#delete"/></items>
+        </MenuButton>
     </HBox>
 </VBox>

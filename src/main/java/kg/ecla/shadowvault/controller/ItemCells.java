@@ -141,6 +141,7 @@ final class ItemCells {
         private final Label badge = new Label(), title = new Label(), url = new Label();
         private final HBox row;
         private final boolean showWebsites;
+        private Runnable cancelLogin = () -> {};
 
         private final VaultController vault;
         private final Button star = new Button();
@@ -153,7 +154,7 @@ final class ItemCells {
                 if (getItem() != null) vault.toggleFavorite(getItem().id());
             });
             title.getStyleClass().add("field-label");
-            url.getStyleClass().addAll("small", "muted");
+            url.getStyleClass().addAll("small", "muted", "login-caption");
             VBox text = new VBox(1, title, url);
             text.setAlignment(Pos.CENTER_LEFT);
             text.setMinWidth(0);
@@ -174,6 +175,9 @@ final class ItemCells {
 
         @Override protected void updateItem(Item item, boolean empty) {
             super.updateItem(item, empty);
+            cancelLogin.run();
+            cancelLogin = () -> {};
+            url.setText("");
             if (empty || item == null) {
                 badge.setText("");
                 title.setText("");
@@ -185,7 +189,17 @@ final class ItemCells {
             itemBadge(badge, item.title(), note);
             star(star, vault.favorite(item.id()));
             title.setText(item.title());
-            url.setText(note ? "Secure note" : !showWebsites || item.website().isBlank() ? "Login" : item.website());
+            if (note) {
+                url.setText("Secure note");
+            } else {
+                url.setText("Login");
+                cancelLogin = vault.loginLabel(item, login -> {
+                    if (getItem() == item && !isEmpty()) {
+                        String website = showWebsites && !item.website().isBlank() ? "  ·  " + item.website() : "";
+                        url.setText((login.isBlank() ? "Login" : login) + website);
+                    }
+                });
+            }
             setGraphic(row);
         }
     }

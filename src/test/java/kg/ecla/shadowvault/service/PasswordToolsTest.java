@@ -9,6 +9,19 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PasswordToolsTest {
+    @Test void filteredAlphabetAndEntropyFollowTheSameRules() {
+        var digits = java.util.EnumSet.of(PasswordGenerator.Group.DIGITS);
+        assertEquals(24.0, PasswordGenerator.entropyBits(8, digits, true), 1e-9);
+        assertEquals(Math.log(1e8) / Math.log(2), PasswordGenerator.entropyBits(8, digits, false), 1e-9);
+        var groups = java.util.EnumSet.allOf(PasswordGenerator.Group.class);
+        for (int size : new int[]{8, 16, 64}) {
+            String result = PasswordGenerator.generate(size, groups, true);
+            assertEquals(size, result.length());
+            assertFalse(result.matches(".*[0Oo1Il].*"));
+            for (var group : groups) assertTrue(result.chars().anyMatch(ch -> group.alphabet().indexOf(ch) >= 0));
+        }
+    }
+
     @Test void everyNonemptyGroupSelectionAtAllRequiredLengths() {
         var all = Group.values();
         for (int mask = 1; mask < (1 << all.length); mask++) {

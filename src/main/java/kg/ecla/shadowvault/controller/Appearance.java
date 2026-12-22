@@ -92,7 +92,7 @@ final class Appearance {
             case Sort.REVERSE_TITLE -> "Title Z–A";
             case Sort.UPDATED -> "Last updated";
             case Sort.CREATED -> "Newest first";
-            case Home.SECURE_NOTES -> "Secure Notes";
+            case Home.SECURE_NOTES -> "Secure notes";
             case Home.ALL_ITEMS -> "All items";
             case Accent.AUTO -> "Theme color";
             case Enum<?> item -> item.name().substring(0, 1) + item.name().substring(1).toLowerCase(Locale.ROOT);

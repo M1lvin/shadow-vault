@@ -4,9 +4,9 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.*?>
 <ScrollPane xmlns:fx="http://javafx.com/fxml/1" fx:id="dashboardPage" fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" minWidth="0" minHeight="0">
-    <VBox fx:id="board" spacing="16" styleClass="dashboard" minWidth="0">
-        <HBox spacing="10" alignment="CENTER_LEFT" styleClass="workspace-bar">
-            <StackPane HBox.hgrow="ALWAYS" minWidth="100" maxWidth="450" alignment="CENTER_LEFT">
+    <VBox fx:id="board" styleClass="gap-16,dashboard" minWidth="0">
+        <HBox alignment="CENTER_LEFT" styleClass="gap-8,workspace-bar">
+            <StackPane HBox.hgrow="ALWAYS" minWidth="100" alignment="CENTER_LEFT">
                 <TextField fx:id="dashSearch" promptText="Search vault" styleClass="search" accessibleText="Search vault"/>
                 <HBox alignment="CENTER" maxWidth="44" mouseTransparent="true">
                     <SVGPath styleClass="icon,search-icon" content="M12 12 L17 17 M14 7 A7 7 0 1 1 0 7 A7 7 0 1 1 14 7"/>
@@ -15,19 +15,16 @@
                     <Label fx:id="dashHint" text="Ctrl F" styleClass="keycap"/>
                 </HBox>
             </StackPane>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Button fx:id="customizeDashboard" text="Customize" minWidth="-Infinity" styleClass="ghost" accessibleText="Customize dashboard"/>
             <Button fx:id="dashNote" text="New note" minWidth="-Infinity" styleClass="ghost"/>
             <Button fx:id="dashLogin" text="New login" minWidth="-Infinity" styleClass="primary"/>
         </HBox>
-        <StackPane fx:id="horizon">
-            <VBox fx:id="headline" alignment="CENTER_LEFT" spacing="4" styleClass="dash-header">
-                <Label fx:id="today" styleClass="eyebrow"/>
-                <Label fx:id="welcome" styleClass="heading"/>
-            </VBox>
-        </StackPane>
+        <HBox fx:id="headline" alignment="CENTER_LEFT" styleClass="gap-12,dashboard-title">
+            <Label fx:id="welcome" styleClass="subheading" minWidth="0"/>
+            <Label fx:id="today" styleClass="muted,small" minWidth="-Infinity"/>
+            <Region HBox.hgrow="ALWAYS"/>
+        </HBox>
         <Label fx:id="dashStatus" styleClass="error" visible="false" managed="false" wrapText="true"/>
-        <HBox fx:id="metrics" spacing="6">
+        <HBox styleClass="gap-4" fx:id="metrics">
             <Button fx:id="loginCard" styleClass="metric,tone-1" minWidth="-Infinity"/>
             <Button fx:id="noteCard" styleClass="metric,tone-4" minWidth="-Infinity"/>
             <Button fx:id="starCard" styleClass="metric,tone-3" minWidth="-Infinity"/>
@@ -38,28 +35,28 @@
                 <ColumnConstraints percentWidth="59" fillWidth="true"/>
                 <ColumnConstraints percentWidth="41" fillWidth="true"/>
             </columnConstraints>
-            <VBox fx:id="leftColumn" spacing="14" minWidth="0">
-                <VBox fx:id="favoritesPanel" styleClass="panel,dash-panel" spacing="12">
+            <VBox styleClass="gap-12" fx:id="leftColumn" minWidth="0">
+                <VBox fx:id="favoritesPanel" styleClass="gap-12,radius-12,panel,dash-panel">
                     <HBox alignment="CENTER_LEFT">
                         <Label fx:id="starHeading" text="Favorites" styleClass="dash-title"/>
                         <Region HBox.hgrow="ALWAYS"/>
                         <Button fx:id="seeStars" text="View all" styleClass="link-button"/>
                     </HBox>
-                    <HBox fx:id="favoriteTiles" spacing="10" alignment="CENTER_LEFT"/>
+                    <HBox styleClass="gap-8" fx:id="favoriteTiles" alignment="CENTER_LEFT"/>
                 </VBox>
-                <VBox fx:id="recentPanel" styleClass="panel,dash-panel" spacing="8" VBox.vgrow="ALWAYS">
+                <VBox fx:id="recentPanel" styleClass="gap-8,radius-12,panel,dash-panel" VBox.vgrow="ALWAYS">
                     <HBox alignment="CENTER_LEFT">
-                        <Label fx:id="recentHeading" text="Recently updated" styleClass="dash-title"/>
+                        <Label fx:id="recentHeading" text="Recent" styleClass="dash-title"/>
                         <Region HBox.hgrow="ALWAYS"/>
                         <Button fx:id="seeRecent" text="All items" styleClass="link-button"/>
                     </HBox>
                     <VBox fx:id="recentRows" spacing="1" alignment="TOP_LEFT" VBox.vgrow="ALWAYS"/>
                 </VBox>
             </VBox>
-            <VBox fx:id="rightColumn" styleClass="dashboard-side" spacing="14" GridPane.columnIndex="1" minWidth="0">
-                <VBox fx:id="securityPanel" styleClass="panel,dash-panel" spacing="14" VBox.vgrow="ALWAYS">
-                    <Label fx:id="auditHeading" text="Security Center" styleClass="dash-title"/>
-                    <HBox spacing="18" alignment="CENTER_LEFT">
+            <VBox fx:id="rightColumn" styleClass="gap-12,dashboard-side" GridPane.columnIndex="1" minWidth="0">
+                <VBox fx:id="securityPanel" styleClass="gap-12,radius-12,panel,dash-panel">
+                    <Label fx:id="auditHeading" text="Security center" styleClass="dash-title"/>
+                    <HBox styleClass="gap-16" alignment="CENTER_LEFT">
                         <StackPane styleClass="audit-ring">
                             <Group>
                                 <Circle fx:id="auditTrack" radius="42" styleClass="ring-track"/>
@@ -70,37 +67,37 @@
                                 <Label text="checked" styleClass="muted,small"/>
                             </VBox>
                         </StackPane>
-                        <VBox spacing="9" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" minWidth="0">
+                        <VBox styleClass="gap-8" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" minWidth="0">
                             <Label fx:id="clearTotal" text="Checking…" styleClass="small"/>
                             <Label fx:id="flaggedTotal" styleClass="small"/>
                             <Label fx:id="reuseTotal" styleClass="muted,small"/>
                         </VBox>
                     </HBox>
-                    <Button fx:id="reviewSecurity" text="Review logins" styleClass="link-button"/>
+                    <Button fx:id="reviewSecurity" text="Review security" styleClass="link-button"/>
                 </VBox>
-                <VBox fx:id="backupPanel" styleClass="panel,dash-panel" spacing="12">
+                <VBox fx:id="backupPanel" styleClass="gap-12,radius-12,panel,dash-panel">
                     <Label fx:id="backupHeading" text="Vault backup" styleClass="dash-title"/>
                     <Label fx:id="backupDate" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
-                    <Button fx:id="dashBackup" text="Backup &amp; Restore" styleClass="link-button"/>
+                    <Button fx:id="dashBackup" text="Backup &amp; restore" styleClass="link-button"/>
                 </VBox>
             </VBox>
         </GridPane>
         <fx:define>
-            <VBox fx:id="actionsPanel" styleClass="panel,dash-panel" spacing="9">
+            <VBox fx:id="actionsPanel" styleClass="gap-8,radius-12,panel,dash-panel">
                 <Label fx:id="actionsHeading" text="Quick actions" styleClass="dash-title"/>
                 <Button fx:id="dashGenerator" text="Password generator" styleClass="dash-action" maxWidth="Infinity"/>
                 <Button fx:id="dashCategory" text="New category" styleClass="dash-action" maxWidth="Infinity"/>
                 <Button fx:id="dashLock" text="Lock vault" styleClass="dash-action" maxWidth="Infinity"/>
             </VBox>
-            <VBox fx:id="categoriesPanel" styleClass="panel,dash-panel" spacing="8">
+            <VBox fx:id="categoriesPanel" styleClass="gap-8,radius-12,panel,dash-panel">
                 <HBox alignment="CENTER_LEFT">
                     <Label fx:id="categoriesHeading" text="Categories" styleClass="dash-title"/>
                     <Region HBox.hgrow="ALWAYS"/>
                     <Button fx:id="dashManage" text="Manage" styleClass="link-button"/>
                 </HBox>
-                <VBox fx:id="categoryRows" spacing="4"/>
+                <VBox styleClass="gap-4" fx:id="categoryRows"/>
             </VBox>
-            <VBox fx:id="blankBoard" styleClass="panel,dash-panel" alignment="CENTER" spacing="12" minHeight="210">
+            <VBox fx:id="blankBoard" styleClass="gap-12,radius-12,panel,dash-panel" alignment="CENTER" minHeight="210">
                 <Label text="Your dashboard is empty" styleClass="subheading"/>
                 <Label text="Add a counter or a block to get started." styleClass="muted"/>
                 <Button fx:id="addDashBlocks" text="Add blocks" styleClass="primary"/>

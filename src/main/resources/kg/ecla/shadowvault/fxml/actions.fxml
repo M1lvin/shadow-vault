@@ -2,8 +2,8 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.SVGPath?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="dialog-card" spacing="14" maxWidth="540" maxHeight="-Infinity">
-    <HBox alignment="CENTER_LEFT" spacing="10">
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="gap-12,dialog-card" maxWidth="540" maxHeight="-Infinity">
+    <HBox styleClass="gap-8" alignment="CENTER_LEFT">
         <Label text="Command palette" styleClass="subheading"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="closeActions" text="Esc" onAction="#dismissPalette" styleClass="ghost" cancelButton="true" accessibleText="Close command palette"/>
@@ -14,8 +14,8 @@
             <SVGPath styleClass="icon,search-icon" content="M12 12 L17 17 M14 7 A7 7 0 1 1 0 7 A7 7 0 1 1 14 7"/>
         </StackPane>
     </StackPane>
-    <ListView fx:id="actionResults" accessibleText="Commands and items" styleClass="actions" fixedCellSize="42" prefHeight="298">
+    <ListView fx:id="actionResults" accessibleText="Commands and items" styleClass="actions" prefHeight="346">
         <placeholder><Label text="No matches" styleClass="muted"/></placeholder>
     </ListView>
-    <Label text="↑ ↓  Navigate          Enter  Open          Esc  Close" styleClass="muted,small"/>
+    <Label text="Enter  Open     ·     Ctrl+C  Copy password     ·     Ctrl+Shift+C  Copy login" styleClass="muted,small"/>
 </VBox>

@@ -7,7 +7,7 @@ public record SecurityReport(int checked, int weak, int reused, int reuseGroups,
     public SecurityReport { findings = List.copyOf(findings); }
     public int attention() { return findings.size(); }
 
-    public record Finding(UUID id, String title, Category category, List<String> reasons) {
+    public record Finding(UUID id, String title, Category category, boolean weak, boolean reused, List<String> reasons) {
         public Finding { reasons = List.copyOf(reasons); }
     }
 }

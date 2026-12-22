@@ -1,46 +1,46 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="layoutEditor" styleClass="dialog-card,layout-editor"
-      maxWidth="936" prefHeight="686" maxHeight="686" minHeight="0" spacing="14">
-    <HBox fx:id="layoutHeader" alignment="CENTER_LEFT" spacing="8">
-        <VBox spacing="5" HBox.hgrow="ALWAYS">
-            <Label text="Customize dashboard" styleClass="heading"/>
-            <Label text="Choose a layout or drag blocks into place. Use × to hide a block." styleClass="muted" wrapText="true"/>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="layoutEditor" styleClass="gap-12,dialog-card,layout-editor"
+      maxWidth="936" prefHeight="686" maxHeight="686" minHeight="0">
+    <HBox styleClass="gap-8" fx:id="layoutHeader" alignment="CENTER_LEFT">
+        <VBox styleClass="gap-4" HBox.hgrow="ALWAYS">
+            <Label text="Dashboard layout" styleClass="heading"/>
+            <Label text="Pick a preset or drag blocks to rearrange them." styleClass="muted" wrapText="true"/>
         </VBox>
         <Button fx:id="undoLayout" onAction="#undo" styleClass="history-button" accessibleText="Undo layout change"/>
         <Button fx:id="redoLayout" onAction="#redo" styleClass="history-button" accessibleText="Redo layout change"/>
         <Button fx:id="resetLayout" text="Reset layout" styleClass="ghost" onAction="#reset" minWidth="-Infinity"/>
     </HBox>
     <ScrollPane fx:id="layoutScroll" fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" minHeight="0">
-        <VBox spacing="14" styleClass="layout-content">
-            <HBox fx:id="presets" spacing="10"/>
-            <VBox fx:id="placement" spacing="16">
-                <VBox fx:id="counterGroup" spacing="8">
+        <VBox styleClass="gap-12,layout-content">
+            <HBox styleClass="gap-8" fx:id="presets"/>
+            <VBox styleClass="gap-16" fx:id="placement">
+                <VBox styleClass="gap-8" fx:id="counterGroup">
                     <HBox alignment="CENTER_LEFT">
-                        <Label text="COUNTERS" styleClass="eyebrow"/>
+                        <Label text="Shortcuts" styleClass="eyebrow"/>
                         <Region HBox.hgrow="ALWAYS"/>
                         <Button fx:id="flipCounters" styleClass="link-button" onAction="#flip"/>
                     </HBox>
-                    <HBox fx:id="counterSlots" spacing="10" alignment="CENTER_LEFT"/>
+                    <HBox styleClass="gap-8" fx:id="counterSlots" alignment="CENTER_LEFT"/>
                 </VBox>
                 <GridPane fx:id="panelGroup" hgap="14">
                     <columnConstraints>
                         <ColumnConstraints percentWidth="50"/>
                         <ColumnConstraints percentWidth="50"/>
                     </columnConstraints>
-                    <VBox spacing="8" minWidth="0">
-                        <Label text="LEFT COLUMN" styleClass="eyebrow"/>
-                        <VBox fx:id="leftSlots" styleClass="block-lane" spacing="8" VBox.vgrow="ALWAYS"/>
+                    <VBox styleClass="gap-8" minWidth="0">
+                        <Label text="Left column" styleClass="eyebrow"/>
+                        <VBox fx:id="leftSlots" styleClass="gap-8,block-lane" VBox.vgrow="ALWAYS"/>
                     </VBox>
-                    <VBox spacing="8" minWidth="0" GridPane.columnIndex="1">
-                        <Label text="RIGHT COLUMN" styleClass="eyebrow"/>
-                        <VBox fx:id="rightSlots" styleClass="block-lane" spacing="8" VBox.vgrow="ALWAYS"/>
+                    <VBox styleClass="gap-8" minWidth="0" GridPane.columnIndex="1">
+                        <Label text="Right column" styleClass="eyebrow"/>
+                        <VBox fx:id="rightSlots" styleClass="gap-8,block-lane" VBox.vgrow="ALWAYS"/>
                     </VBox>
                 </GridPane>
             </VBox>
-            <VBox spacing="10" styleClass="available-blocks">
-                <Label fx:id="availableTitle" text="ADD BLOCKS" styleClass="eyebrow"/>
+            <VBox styleClass="gap-8,available-blocks">
+                <Label fx:id="availableTitle" text="Add blocks" styleClass="eyebrow"/>
                 <FlowPane fx:id="availableBlocks" hgap="10" vgap="8" prefWrapLength="740"/>
             </VBox>
         </VBox>
@@ -48,7 +48,7 @@
     <ScrollPane fx:id="layoutPreview" managed="false" visible="false" fitToWidth="true" fitToHeight="true"
                 hbarPolicy="NEVER" minHeight="0" VBox.vgrow="ALWAYS"/>
     <Label fx:id="layoutError" styleClass="error" visible="false" managed="false" wrapText="true"/>
-    <HBox alignment="CENTER_RIGHT" spacing="12">
+    <HBox styleClass="gap-12" alignment="CENTER_RIGHT">
         <Button fx:id="previewLayout" text="Preview" onAction="#preview" minWidth="-Infinity"/>
         <Label fx:id="layoutCount" styleClass="muted,small"/>
         <Region HBox.hgrow="ALWAYS"/>

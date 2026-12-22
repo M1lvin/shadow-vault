@@ -94,12 +94,12 @@ public final class Navigator implements AutoCloseable {
         var window = new Stage();
         window.initOwner(stage);
         window.initModality(Modality.WINDOW_MODAL);
-        window.setTitle("SHADOW VAULT  ·  Guided setup");
+        window.setTitle(controller.themeOnly() ? "Shadow Vault  ·  Theme" : "Shadow Vault  ·  Guided setup");
         window.getIcons().setAll(stage.getIcons());
         var bounds = Screen.getScreensForRectangle(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight())
                 .stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
-        var content = new Scene(controller.card(), Math.min(818, bounds.getWidth() - 32),
-                Math.min(656, bounds.getHeight() - 66));
+        var content = new Scene(controller.card(), Math.min(controller.themeOnly() ? 510 : 818, bounds.getWidth() - 32),
+                Math.min(controller.themeOnly() ? 504 : 656, bounds.getHeight() - 66));
         content.getStylesheets().setAll(scene.getStylesheets());
         window.setScene(content);
         window.setResizable(false);

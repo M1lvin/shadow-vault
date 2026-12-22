@@ -19,11 +19,11 @@ final class TourController implements AutoCloseable {
                     "Use + to create a category. Right-click to pin, rename or delete it. Its items stay in Uncategorized.",
                     "Categories  →  +"),
             new Step("Create and review passwords",
-                    "Generate a password when you add a login. Review short and reused passwords in Security Center.",
-                    "Generator  ·  Security Center"),
+                    "Generate a password when you add a login. Review short and reused passwords in Security center.",
+                    "Generator  ·  Security center"),
             new Step("Keep a backup",
                     "Save a copy before moving devices or reinstalling. To open a restored vault, use the account and master password from the backup.",
-                    "Backup & Restore  →  Create backup"));
+                    "Backup & restore  →  Create backup"));
 
     @FXML private VBox tourContent;
     @FXML private Label tourStep, tourTitle, tourBody, tourAction;

@@ -105,6 +105,19 @@ public final class EntryDao {
         else ps.setInt(index, category.id());
     }
 
+    public String loginLabel(Connection c, Crypto crypto, UUID id) throws SQLException {
+        try (var ps = c.prepareStatement("""
+                SELECT encrypted_login, crypto_version FROM vault_entries
+                WHERE id = ? AND entry_type = 'LOGIN'
+                """)) {
+            ps.setString(1, id.toString());
+            try (var row = ps.executeQuery()) {
+                if (!row.next()) throw new SQLException("Login not found.");
+                return crypto.decrypt(id, LOGIN, row.getString(1), Math.toIntExact(row.getLong(2)));
+            }
+        }
+    }
+
     public EntryData read(Connection c, Crypto crypto, UUID id) throws SQLException {
         try (var ps = c.prepareStatement("""
                 SELECT e.entry_type, e.title, coalesce(e.website, '') AS website, e.category_id, c.name,

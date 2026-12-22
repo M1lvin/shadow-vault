@@ -45,7 +45,10 @@ final class PreferencesController {
     private final Consumer<Boolean> finish;
     private final Consumer<PreferencesController> openGuide;
     private final boolean firstRun;
-    private boolean guided;
+    private boolean guided, choosingTheme;
+    @FXML private Button customizeDashboard, guidedSetup;
+    @FXML private Label preferencesTitle;
+    private Theme originalTheme;
     private Landscape banner;
     private Theme theme;
     private Accent accent;
@@ -112,6 +115,31 @@ final class PreferencesController {
         density.setOnAction(e -> update());
         motionStyle.setOnAction(e -> { update(); animate(); });
     }
+
+    void chooseTheme() {
+        choosingTheme = true;
+        originalTheme = theme;
+        visible(settingsTabs, false);
+        settingsTabs.setDisable(true);
+        for (Node control : List.of(resetPreferences, customizeDashboard, guidedSetup)) visible(control, false);
+        for (Node child : stylePage.getChildren()) visible(child, child == themeChoices);
+        preferencesTitle.setText("Choose your theme");
+        themeChoices.setAlignment(javafx.geometry.Pos.CENTER);
+        themeChoices.setPrefWrapLength(420);
+        savePreferences.setText("Continue");
+        cancelPreferences.setText("Skip");
+        preferencesCard.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        message("Change your theme and other preferences anytime in Settings.", false);
+        update();
+        openGuide.accept(this);
+    }
+
+    void dashboardAction(Runnable open) {
+        customizeDashboard.setGraphic(Glyph.SLIDERS.icon());
+        customizeDashboard.setOnAction(_ -> open.run());
+    }
+
+    boolean themeOnly() { return choosingTheme; }
 
     @FXML void guide() {
         if (guided || preferencesCard.isDisabled()) return;
@@ -243,7 +271,9 @@ final class PreferencesController {
         var value = draft(false);
         previewRow.setPrefHeight(Appearance.rowHeight(value));
         previewAddress.setText(value.showWebsites() ? "https://archive.example" : "Login");
-        if (guided) {
+        if (choosingTheme) {
+            Appearance.apply(preferencesCard, value);
+        } else if (guided) {
             Appearance.apply(preferencesCard, value);
             banner.setTheme(value.theme(), value.rounded());
             banner.live(value);
@@ -303,7 +333,7 @@ final class PreferencesController {
     }
 
     void focus() {
-        if (guided) savePreferences.requestFocus();
+        if (guided || choosingTheme) savePreferences.requestFocus();
         else tabs.get(index).requestFocus();
     }
 
@@ -341,6 +371,11 @@ final class PreferencesController {
     }
 
     @FXML private void cancel() {
+        if (choosingTheme) {
+            theme = originalTheme;
+            persist(draft(true));
+            return;
+        }
         finish.accept(false);
     }
 

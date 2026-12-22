@@ -131,7 +131,11 @@ class VaultTest {
         assertEquals(ids.getFirst(), first.id());
         assertEquals(List.of("Shorter than 12 characters.", "Matches a common password example.", "Used in 3 items."),
                 first.reasons());
-        assertEquals(List.of("id", "title", "category", "reasons"), Arrays.stream(first.getClass().getRecordComponents())
+        assertTrue(first.weak() && first.reused());
+        assertEquals(report.weak(), report.findings().stream().filter(f -> f.weak()).count());
+        assertEquals(report.reused(), report.findings().stream().filter(f -> f.reused()).count());
+        assertEquals(List.of("id", "title", "category", "weak", "reused", "reasons"),
+                Arrays.stream(first.getClass().getRecordComponents())
                 .map(java.lang.reflect.RecordComponent::getName).toList());
         vault.update(s, ids.getFirst(), new LoginData("Item 0", "", Category.NONE, "test", "A distinct test fixture", "test note"));
         assertEquals(2, vault.audit(s).reused());

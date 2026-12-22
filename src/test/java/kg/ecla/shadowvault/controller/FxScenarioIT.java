@@ -140,7 +140,8 @@ class FxScenarioIT {
             if (fx(condition::getAsBoolean)) return;
             TimeUnit.MILLISECONDS.sleep(50);
         }
-        snapshot("failure");
+        // Never capture a generated secret or a revealed password in a diagnostic image.
+        if (fx(() -> node("generated") == null && node("password") == null)) snapshot("failure");
         fail("Timed out waiting for " + state);
     }
 
@@ -163,6 +164,22 @@ class FxScenarioIT {
             target.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, controlDown, false, false));
             return null;
         });
+    }
+
+    private void deleteItem() throws Exception {
+        fx(() -> {
+            var menu = (MenuButton) node("itemMore");
+            assertEquals("Delete…", menu.getItems().getFirst().getText());
+            menu.getItems().getFirst().fire();
+            return null;
+        });
+    }
+
+    private void editDashboard() throws Exception {
+        key("dashboard", KeyCode.K, true);
+        type("actionSearch", "Customize dashboard");
+        key("actionSearch", KeyCode.ENTER);
+        until("dashboard editor", () -> node("layoutEditor") != null);
     }
 
     private void press(String action) throws Exception {
@@ -260,7 +277,7 @@ class FxScenarioIT {
         until("category filter", () -> table().getItems().isEmpty());
         press("all");
         until("reset", () -> node("reveal") != null);
-        press("delete");
+        deleteItem();
         snapshot("confirm");
         fx(() -> {
             ((Button) node("overlay").lookupAll(".button").stream()
@@ -283,7 +300,7 @@ class FxScenarioIT {
         press("view");
         until("compact details", () -> node("reveal") != null);
         snapshot("compact-details");
-        press("delete");
+        deleteItem();
         press("confirmDelete");
         until("removed", () -> label("counter").equals("0 items"));
         press("add");
@@ -319,7 +336,7 @@ class FxScenarioIT {
     private void waitForNote(String title) throws Exception {
         until("note details", () -> node("detailsHeading") != null
                 && node("note") instanceof Label && node("title") instanceof Label
-                && label("detailsHeading").equals("SECURE NOTE") && label("title").equals(title));
+                && label("detailsHeading").equals("Secure note") && label("title").equals(title));
     }
 
     @Test void categoriesAndSecureNotes() throws Exception {
@@ -464,7 +481,7 @@ class FxScenarioIT {
         press("view");
         waitForNote("Field visit checklist");
         snapshot("note-long-details");
-        press("delete");
+        deleteItem();
         press("confirmDelete");
         waitForItems(0);
         assertEquals("0 notes", fx(() -> label("counter")));
@@ -585,6 +602,17 @@ class FxScenarioIT {
         assertEquals(javafx.stage.Modality.WINDOW_MODAL, fx(() -> activeWindow().getModality()));
         assertFalse(fx(() -> stage.getScene().lookup("#workspace").isVisible()));
         assertTrue(fx(() -> node("settingsTabs").isDisabled() && !node("settingsTabs").isVisible()));
+        assertEquals("Continue", fx(() -> ((Button) node("savePreferences")).getText()));
+        assertFalse(fx(() -> node("stepProgress").isVisible() || node("previewRow").isManaged()));
+    }
+
+    private void manualSetup(boolean tour) throws Exception {
+        setup(tour);
+        press("savePreferences");
+        until("dashboard loaded", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
+        assertNull(fx(() -> node("tourStep")));
+        press("openPreferences");
+        press("guidedSetup");
         assertStep(1, "Appearance");
     }
 
@@ -617,9 +645,9 @@ class FxScenarioIT {
 
     @Test void previewIsReadOnlyAndHistoryBelongsToOneDraft() throws Exception {
         setup(false);
-        for (int i = 0; i < 4; i++) press("savePreferences");
+        press("savePreferences");
         until("dashboard ready", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
-        press("customizeDashboard");
+        editDashboard();
         assertTrue(fx(() -> node("undoLayout").isDisabled() && node("redoLayout").isDisabled()));
         press("presetFOCUS");
         assertNull(fx(() -> node("blockSECURITY")));
@@ -648,7 +676,7 @@ class FxScenarioIT {
         press("cancelLayout");
         assertTrue(fx(() -> node("securityPanel") != null && !node("dashLogin").isDisabled()
                 && !node("board").isMouseTransparent()));
-        press("customizeDashboard");
+        editDashboard();
         assertTrue(fx(() -> node("undoLayout").isDisabled()));
         press("presetFOCUS");
         press("previewLayout");
@@ -657,7 +685,7 @@ class FxScenarioIT {
         assertEquals(Preset.FOCUS.layout(), context.dashboard.current());
         assertNull(fx(() -> node("metrics")));
         assertFalse(fx(() -> node("dashLock").isDisabled()));
-        press("customizeDashboard");
+        editDashboard();
         press("presetSECURITY");
         press("previewLayout");
         assertEquals("Checks on save", fx(() -> label("clearTotal")));
@@ -673,7 +701,7 @@ class FxScenarioIT {
 
     @Test void dashboardLayoutEditsAndRestarts() throws Exception {
         setup(false);
-        for (int i = 0; i < 4; i++) press("savePreferences");
+        press("savePreferences");
         until("dashboard", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
         press("dashNote");
         type("title", "Travel checklist");
@@ -693,14 +721,14 @@ class FxScenarioIT {
             String expected = "Logins, " + ++total;
             until("dashboard login", () -> expected.equals(node("loginCard").getAccessibleText()));
         }
-        press("customizeDashboard");
+        editDashboard();
         snapshot("dashboard-editor");
         press("hideRECENT");
         press("acrossBACKUP");
         press("cancelLayout");
         assertNotNull(fx(() -> node("recentPanel")));
         assertEquals(DashboardLayout.DEFAULT, context.dashboard.current());
-        press("customizeDashboard");
+        editDashboard();
         press("hideSECURITY");
         press("hideFAVORITES");
         press("hideSTARS");
@@ -751,7 +779,7 @@ class FxScenarioIT {
         waitForNote("Travel checklist");
         press("dashboard");
         until("return to dashboard", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
-        press("customizeDashboard");
+        editDashboard();
         press("resetLayout");
         key("cancelLayout", KeyCode.L, true);
         until("locked with unsaved layout", () -> node("submit") != null && node("layoutEditor") == null);
@@ -760,7 +788,7 @@ class FxScenarioIT {
 
     @Test void dashboardEmptyAndFailedSave() throws Exception {
         setup(false);
-        for (int i = 0; i < 4; i++) press("savePreferences");
+        press("savePreferences");
         until("dashboard", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
         press("openPreferences");
         press("pickGLACIER");
@@ -768,7 +796,7 @@ class FxScenarioIT {
         press("savePreferences");
         until("saved", () -> node("preferencesCard") == null);
         fx(() -> { stage.setWidth(1024); stage.setHeight(700); return null; });
-        press("customizeDashboard");
+        editDashboard();
         press("acrossSECURITY");
         press("addBlockACTIONS");
         snapshot("dashboard-editor-compact");
@@ -793,7 +821,7 @@ class FxScenarioIT {
         snapshot("dashboard-single");
         assertTrue(fx(() -> node("backupPanel").getBoundsInParent().getWidth()
                 > node("columns").getBoundsInParent().getWidth() * .95));
-        press("customizeDashboard");
+        editDashboard();
         press("resetLayout");
         press("saveLayout");
         until("default restored", () -> node("layoutEditor") == null && node("checkedTotal") != null
@@ -803,7 +831,7 @@ class FxScenarioIT {
 
     @Test void dashboardFavoritesAndCategoryStyle() throws Exception {
         setup(false);
-        for (int i = 0; i < 4; i++) press("savePreferences");
+        press("savePreferences");
         until("dashboard ready", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
         assertEquals(Home.DASHBOARD, context.preferences.current().home());
         snapshot("dashboard-empty");
@@ -904,7 +932,7 @@ class FxScenarioIT {
     }
 
     @Test void visualDetailsAndRevealCountdown() throws Exception {
-        setup(false);
+        manualSetup(false);
         assertEquals(62, fx(() -> ((javafx.scene.layout.Region) node("previewRow")).getPrefHeight()).intValue());
         choose("density", Density.ROOMY);
         assertEquals(76, fx(() -> ((javafx.scene.layout.Region) node("previewRow")).getPrefHeight()).intValue());
@@ -982,8 +1010,8 @@ class FxScenarioIT {
         press("length16");
         assertEquals("16", fx(() -> ((TextField) node("generatorLength")).getText()));
         press("generate");
-        until("masked result", () -> label("generated").equals("•".repeat(16)));
-        press("toggleGenerated");
+        until("visible result", () -> !node("copyGenerated").isDisabled()
+                && label("generated").length() == 16 && !label("generated").contains("•"));
         assertTrue(fx(() -> ((Button) node("toggleGenerated")).getText().startsWith("Hide ")));
         press("toggleGenerated");
         assertTrue(fx(() -> label("generated").equals("•".repeat(16))));
@@ -991,7 +1019,7 @@ class FxScenarioIT {
     }
 
     @Test void setupPreviewSaveRestartAndReset() throws Exception {
-        setup(true);
+        manualSetup(true);
         snapshot("personalize");
         press("pickDUSK");
         press("pickROSE");
@@ -1032,7 +1060,7 @@ class FxScenarioIT {
         snapshot("preferences-privacy");
         press("savePreferences");
         assertStep(4, "Generator");
-        assertFalse(context.preferences.configured());
+        assertTrue(context.preferences.configured());
         fx(() -> { ((Slider) node("presetLength")).setValue(28); return null; });
         for (String id : java.util.List.of("presetUpper", "presetLower", "presetDigits", "presetSymbols")) toggle(id);
         press("savePreferences");
@@ -1041,11 +1069,10 @@ class FxScenarioIT {
         toggle("presetDigits");
         snapshot("preferences-generator");
         press("savePreferences");
-        until("tour after setup", () -> node("tourNext") != null);
-        assertSame(stage, fx(this::activeWindow));
-        press("tourSkip");
+        until("settings saved", () -> activeWindow() == stage);
+        assertNull(fx(() -> node("tourNext")));
         until("notes home", () -> node("savePreferences") == null && !node("add").isDisabled());
-        assertEquals("Secure Notes", fx(() -> label("pageTitle")));
+        assertEquals("Secure notes", fx(() -> label("pageTitle")));
         assertEquals("Private", fx(() -> label("owner")));
         assertTrue(fx(() -> node("view").isVisible()));
         var saved = context.preferences.current();
@@ -1062,7 +1089,7 @@ class FxScenarioIT {
         signIn();
         assertNull(fx(() -> node("preferencesCard")));
         assertNull(fx(() -> node("tourNext")));
-        assertEquals("Secure Notes", fx(() -> label("pageTitle")));
+        assertEquals("Secure notes", fx(() -> label("pageTitle")));
         fx(() -> {
             stage.setWidth(1024);
             stage.setHeight(700);
@@ -1096,31 +1123,31 @@ class FxScenarioIT {
     @Test void setupCloseLockAndReopen() throws Exception {
         setup(false);
         press("pickDUSK");
-        press("savePreferences");
+        snapshot("p1-theme");
         fx(() -> {
             var wizard = activeWindow();
             wizard.fireEvent(new javafx.stage.WindowEvent(wizard, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST));
             return null;
         });
-        until("deferred setup", () -> activeWindow() == stage && node("add") != null && !node("add").isDisabled());
-        assertFalse(context.preferences.configured());
-        assertTrue(fx(() -> node("shell").getStyleClass().contains("aurora")));
+        until("skipped theme", () -> activeWindow() == stage && node("dashLogin") != null);
+        assertTrue(context.preferences.configured());
+        assertEquals(Theme.AURORA, context.preferences.current().theme());
         press("logout");
-        until("sign in after deferral", () -> node("submit") != null);
+        until("sign in after skip", () -> node("submit") != null);
         type("username", "Demo");
         type("password", "temporary test phrase");
         press("submit");
-        until("setup repeated", () -> node("savePreferences") != null);
-        assertStep(1, "Appearance");
-        assertTrue(fx(() -> node("pickAURORA").getStyleClass().contains("chosen")));
+        until("no automatic setup", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
+        assertNull(fx(() -> node("savePreferences")));
+        press("openPreferences");
+        press("guidedSetup");
         key("savePreferences", KeyCode.L, true);
         until("setup locked", () -> node("submit") != null);
         assertSame(stage, fx(this::activeWindow));
-        assertFalse(Files.exists(temp.resolve("vault/.preferences-v1")));
     }
 
     @Test void completeSetupSortAndShortcuts() throws Exception {
-        setup(false);
+        manualSetup(false);
         press("savePreferences");
         choose("startPage", Home.ALL_ITEMS);
         for (int i = 0; i < 3; i++) press("savePreferences");
@@ -1220,7 +1247,7 @@ class FxScenarioIT {
         } finally {
             fx(() -> { guard.close(); return null; });
         }
-        setup(false);
+        manualSetup(false);
         press("savePreferences");
         choose("startPage", Home.ALL_ITEMS);
         press("savePreferences");
@@ -1242,6 +1269,9 @@ class FxScenarioIT {
         type("username", "Demo");
         type("password", "temporary test phrase");
         press("submit");
+        until("workspace without tour", () -> node("add") != null && !node("add").isDisabled());
+        assertNull(fx(() -> node("tourStep")));
+        press("quickTour");
         until("welcome tour", () -> node("tourStep") != null);
         assertEquals("Step 1 of 4", fx(() -> label("tourStep")));
         key("tourNext", KeyCode.ENTER);
@@ -1281,15 +1311,15 @@ class FxScenarioIT {
         type("note", "Fictional test memo");
         press("save");
         waitForItems(1);
-        until("open note", () -> node("delete") != null);
+        until("open note", () -> node("itemMore") != null);
         press("openBackup");
         press("createBackup");
         until("backup saved", () -> label("backupStatus").equals("Backup saved."));
         assertTrue(Files.isRegularFile(snapshot));
         assertNotNull(context.library.current().backup());
         press("closeBackup");
-        until("open note again", () -> node("delete") != null);
-        press("delete");
+        until("open note again", () -> node("itemMore") != null);
+        deleteItem();
         press("confirmDelete");
         waitForItems(0);
         press("openBackup");
@@ -1347,6 +1377,77 @@ class FxScenarioIT {
     private void copyKey(Node target, boolean login) {
         target.requestFocus();
         target.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.C, login, true, false, false));
+    }
+
+    @Test void paletteAndGeneratorRespectSelectionAndDrafts() throws Exception {
+        demoClipboard = new DemoClipboard();
+        registerAndSignIn();
+        press("openGenerator");
+        fx(() -> { ((Slider) node("lengthSlider")).setValue(32); return null; });
+        toggle("excludeSimilar");
+        assertTrue(fx(() -> label("entropy").endsWith(" bits")));
+        assertTrue(fx(() -> ((TextField) node("generatorLength")).getText().equals("32")));
+        press("generate");
+        until("shown by default", () -> !node("copyGenerated").isDisabled()
+                && label("generated").length() == 32 && !label("generated").matches(".*[0Oo1Il•].*"));
+        press("toggleGenerated");
+        assertTrue(fx(() -> label("generated").equals("•".repeat(24))));
+        snapshot("p1-generator");
+        press("useGenerated");
+        until("unsaved login", () -> node("password") instanceof PasswordField field && field.getLength() == 32);
+        assertTrue(fx(() -> table().getItems().isEmpty()));
+        type("title", "Dashboard sample");
+        type("login", "user@example.test");
+        type("password", "demo only");
+        press("save");
+        waitForItems(1);
+        until("login under title", () -> table().lookupAll(".login-caption").stream()
+                .anyMatch(n -> n instanceof Label label && label.getText().startsWith("user@example.test")));
+        for (boolean login : new boolean[]{true, false}) {
+            key("search", KeyCode.K, true);
+            type("actionSearch", "dash");
+            until("both groups", () -> ((ListView<?>) node("actionResults")).getItems().size() >= 2
+                    && ((ListView<?>) node("actionResults")).getItems().getFirst().toString().equals("Dashboard sample"));
+            if (login) snapshot("p1-palette");
+            fx(() -> {
+                var field = (TextField) node("actionSearch");
+                field.requestFocus();
+                if (!login) {
+                    // Simulate a user selection and stop the native copy before it reaches Windows.
+                    field.selectRange(0, 2);
+                    field.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+                        if (e.getCode() == KeyCode.C && !field.getSelectedText().isEmpty()) e.consume();
+                    });
+                    copyKey(field, false);
+                    assertSame(field, node("actionSearch"));
+                }
+                field.end();
+                field.deselect();
+                assertTrue(field.getSelectedText().isEmpty());
+                copyKey(field, login);
+                return null;
+            });
+            until(login ? "palette login" : "palette password", () -> node("actionSearch") == null
+                    && (login ? "user@example.test" : "demo only").equals(demoClipboard.value));
+            waitForItems(1);
+        }
+        press("openPreferences");
+        press("pickPEARL");
+        press("customizeDashboard");
+        until("layout in settings", () -> node("layoutEditor") != null);
+        snapshot("p1-layout");
+        press("presetFOCUS");
+        press("previewLayout");
+        press("cancelLayout");
+        assertTrue(fx(() -> node("pickPEARL").getStyleClass().contains("chosen")));
+        assertEquals(DashboardLayout.DEFAULT, context.dashboard.current());
+        press("cancelPreferences");
+        waitForItems(1);
+        key("search", KeyCode.B, true);
+        assertTrue(fx(() -> node("railLogo").isVisible() && node("railSearch").isVisible()
+                && ((Button) node("manage")).getTooltip() != null));
+        press("railSearch");
+        assertTrue(fx(() -> stage.getScene().getFocusOwner() == node("search")));
     }
 
     @Test void fastActionsAndClipboardCountdown() throws Exception {
@@ -1559,8 +1660,7 @@ class FxScenarioIT {
         assertFalse(context.preferences.current().lockMinimized());
         press("openGenerator");
         press("generate");
-        until("ready to reveal", () -> !node("toggleGenerated").isDisabled());
-        press("toggleGenerated");
+        until("generated and visible", () -> !node("toggleGenerated").isDisabled());
         fx(() -> {
             assertTrue(((Button) node("toggleGenerated")).getText().startsWith("Hide "));
             stage.setIconified(true);
@@ -1576,7 +1676,7 @@ class FxScenarioIT {
         press("openGenerator");
         press("generate");
         until("generated", () -> !node("copyGenerated").isDisabled());
-        press("toggleGenerated");
+        assertTrue(fx(() -> ((Button) node("toggleGenerated")).getText().startsWith("Hide ")));
         press("openBackup");
         assertTrue(fx(() -> label("generated").chars().allMatch(ch -> ch == '•')));
         press("closeBackup");
@@ -1638,15 +1738,20 @@ class FxScenarioIT {
         assertTrue(fx(() -> label("generatorStatus").contains("8 to 64")));
         type("generatorLength", "20");
         key("generate", KeyCode.ENTER);
-        until("masked generator result", () -> !node("copyGenerated").isDisabled());
+        until("generator result", () -> !node("copyGenerated").isDisabled());
+        assertTrue(fx(() -> ((Button) node("toggleGenerated")).getText().startsWith("Hide ")));
+        press("toggleGenerated");
         assertTrue(fx(() -> label("generated").equals("•".repeat(20))));
-        assertFalse(fx(() -> node("useGenerated").isVisible()));
+        assertTrue(fx(() -> node("useGenerated").isVisible()));
         snapshot("generator");
         press("securityCenter");
         waitForAudit("2", "2");
         assertEquals("2", fx(() -> label("attention")));
         assertEquals("1 reuse group", fx(() -> label("groupCount")));
         snapshot("security-center");
+        fx(() -> { ((ToggleButton) node("onlyReused")).fire(); return null; });
+        assertEquals(2, fx(() -> ((TableView<?>) node("findings")).getItems().size()));
+        fx(() -> { ((ToggleButton) node("allFindings")).fire(); return null; });
 
         fx(() -> {
             stage.setWidth(1024);
@@ -1659,6 +1764,7 @@ class FxScenarioIT {
         press("generatorButton");
         press("generate");
         until("draft generator result", () -> !node("useGenerated").isDisabled());
+        press("toggleGenerated");
         snapshot("generator-dialog");
         key("generatorLength", KeyCode.ESCAPE);
         assertTrue(fx(() -> ((PasswordField) node("password")).getText().equals("password123")));
@@ -1680,6 +1786,25 @@ class FxScenarioIT {
         press("save");
         waitForAudit("2", "0");
         assertEquals("1", fx(() -> label("attention")));
+        fx(() -> { ((ToggleButton) node("onlyReused")).fire(); return null; });
+        assertEquals(0, fx(() -> ((TableView<?>) node("findings")).getItems().size()));
+        fx(() -> { ((ToggleButton) node("onlyWeak")).fire(); return null; });
+        until("weak row with edit shortcut", () -> node("findings").lookupAll(".button").stream()
+                .anyMatch(n -> n instanceof Button b && b.getText().equals("Change password") && b.isVisible()));
+        snapshot("p1-security");
+        assertTrue(fx(() -> node("findings").lookupAll(".finding-reasons").stream()
+                .anyMatch(n -> n instanceof Label reason && reason.isVisible() && !reason.getText().isBlank()
+                        && !reason.isTextTruncated() && reason.getParent().getBoundsInLocal().getHeight()
+                        >= reason.prefHeight(reason.getWidth()))), "The finding must fit its row");
+        fx(() -> {
+            node("findings").lookupAll(".button").stream().filter(n -> n instanceof Button b
+                    && b.getText().equals("Change password") && b.isVisible()).map(Button.class::cast)
+                    .findFirst().orElseThrow().fire();
+            return null;
+        });
+        until("password edit focused", () -> node("password") instanceof PasswordField
+                && activeWindow().getScene().getFocusOwner() == node("password"));
+        press("cancel");
         openFirstFinding();
         assertEquals("Field account 2", fx(() -> label("title")));
         if (Boolean.getBoolean("test.systemClipboard")) {

@@ -1,31 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox fx:id="form" xmlns:fx="http://javafx.com/fxml/1" styleClass="dialog-card" maxWidth="540" maxHeight="-Infinity" spacing="12">
-    <HBox spacing="12" alignment="CENTER_LEFT">
+<VBox fx:id="form" xmlns:fx="http://javafx.com/fxml/1" styleClass="gap-12,dialog-card" maxWidth="540" maxHeight="-Infinity">
+    <HBox styleClass="gap-12" alignment="CENTER_LEFT">
         <Label fx:id="stylePreview"/>
         <Label fx:id="heading" styleClass="heading"/>
     </HBox>
-    <VBox spacing="6">
+    <VBox styleClass="gap-4">
         <Label text="Name" styleClass="field-label"/>
         <TextField fx:id="name" promptText="Category name" accessibleText="Category name"/>
     </VBox>
-    <VBox spacing="6">
+    <VBox styleClass="gap-4">
         <Label text="Description (optional)" styleClass="field-label"/>
         <TextArea fx:id="description" styleClass="category-description" accessibleText="Category description"
                   promptText="What belongs in this category?" wrapText="true"/>
     </VBox>
-    <VBox spacing="7">
+    <VBox styleClass="gap-8">
         <Label text="Icon" styleClass="field-label"/>
-        <HBox fx:id="iconChoices" spacing="6"/>
+        <HBox styleClass="gap-4" fx:id="iconChoices"/>
     </VBox>
-    <HBox alignment="CENTER_LEFT" spacing="14">
+    <HBox styleClass="gap-12" alignment="CENTER_LEFT">
         <Label text="Color" styleClass="field-label"/>
-        <HBox fx:id="toneChoices" spacing="8"/>
+        <HBox styleClass="gap-8" fx:id="toneChoices"/>
     </HBox>
     <Label styleClass="muted,small" text="Names and descriptions are visible in the database." wrapText="true"/>
     <Label fx:id="message" styleClass="error" minHeight="18" wrapText="true"/>
-    <HBox spacing="10" alignment="CENTER_RIGHT">
+    <HBox styleClass="gap-8" alignment="CENTER_RIGHT">
         <Button text="Cancel" fx:id="cancel" cancelButton="true" onAction="#cancel"/>
         <Button text="Save category" fx:id="save" defaultButton="true" onAction="#save" styleClass="primary"/>
     </HBox>

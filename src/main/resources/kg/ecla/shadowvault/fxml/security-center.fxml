@@ -1,41 +1,47 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" spacing="18" styleClass="content-area" minWidth="0">
-    <HBox alignment="CENTER_LEFT" spacing="12">
-        <Label text="Security Center" styleClass="heading"/>
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="gap-16,content-area" minWidth="0">
+    <HBox styleClass="gap-12" alignment="CENTER_LEFT">
+        <Label text="Security center" styleClass="heading"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="refreshAudit" text="Refresh" onAction="#refresh"/>
     </HBox>
     <Label text="Local checks for short, common, repeating and reused passwords." styleClass="muted" wrapText="true"/>
-    <HBox spacing="12">
-        <VBox spacing="5" styleClass="count-tile" HBox.hgrow="ALWAYS" prefWidth="152" maxWidth="Infinity">
+    <HBox styleClass="gap-12">
+        <VBox styleClass="gap-4,count-tile" HBox.hgrow="ALWAYS" prefWidth="152" maxWidth="Infinity">
             <Label text="Passwords checked" styleClass="muted,small"/>
             <Label fx:id="checked" styleClass="subheading"/>
         </VBox>
-        <VBox spacing="5" styleClass="count-tile" HBox.hgrow="ALWAYS" prefWidth="152" maxWidth="Infinity">
+        <VBox styleClass="gap-4,count-tile" HBox.hgrow="ALWAYS" prefWidth="152" maxWidth="Infinity">
             <Label text="Needs attention" styleClass="muted,small"/>
             <Label fx:id="attention" styleClass="subheading"/>
         </VBox>
-        <VBox spacing="5" styleClass="count-tile" HBox.hgrow="ALWAYS" prefWidth="152" maxWidth="Infinity">
+        <VBox styleClass="gap-4,count-tile" HBox.hgrow="ALWAYS" prefWidth="152" maxWidth="Infinity">
             <Label text="Weak passwords" styleClass="muted,small"/>
             <Label fx:id="weak" styleClass="subheading"/>
         </VBox>
-        <VBox spacing="5" styleClass="count-tile" HBox.hgrow="ALWAYS" prefWidth="152" maxWidth="Infinity">
+        <VBox styleClass="gap-4,count-tile" HBox.hgrow="ALWAYS" prefWidth="152" maxWidth="Infinity">
             <Label text="Reused passwords" styleClass="muted,small"/>
             <Label fx:id="reused" styleClass="subheading"/>
             <Label fx:id="groupCount" styleClass="muted,small"/>
         </VBox>
     </HBox>
-    <HBox spacing="12" alignment="CENTER_LEFT">
+    <HBox styleClass="gap-8" alignment="CENTER_LEFT">
+        <fx:define><ToggleGroup fx:id="filters"/></fx:define>
+        <ToggleButton fx:id="allFindings" text="All" toggleGroup="$filters" selected="true"/>
+        <ToggleButton fx:id="onlyWeak" text="Weak" toggleGroup="$filters"/>
+        <ToggleButton fx:id="onlyReused" text="Reused" toggleGroup="$filters"/>
+        <Region HBox.hgrow="ALWAYS"/>
         <Label fx:id="auditStatus" styleClass="muted" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
         <Button fx:id="openFinding" text="Open item" onAction="#open" styleClass="primary"/>
     </HBox>
-    <TableView fx:id="findings" VBox.vgrow="ALWAYS" minHeight="0" fixedCellSize="78" styleClass="panel" accessibleText="Password findings">
+    <TableView fx:id="findings" VBox.vgrow="ALWAYS" minHeight="0" fixedCellSize="-1" styleClass="panel" accessibleText="Password findings">
         <columns>
-            <TableColumn fx:id="findingTitle" text="ITEM" minWidth="115" prefWidth="182" reorderable="false"/>
-            <TableColumn fx:id="findingCategory" text="CATEGORY" minWidth="110" prefWidth="130" reorderable="false"/>
-            <TableColumn fx:id="findingReasons" text="REASONS" minWidth="250" prefWidth="320" reorderable="false"/>
+            <TableColumn fx:id="findingTitle" text="Item" minWidth="115" prefWidth="182" reorderable="false"/>
+            <TableColumn fx:id="findingCategory" text="Category" minWidth="110" prefWidth="130" reorderable="false"/>
+            <TableColumn fx:id="findingReasons" text="Reasons" minWidth="185" prefWidth="320" reorderable="false"/>
+            <TableColumn fx:id="changeColumn" text="" minWidth="178" prefWidth="186" maxWidth="216" sortable="false" reorderable="false"/>
         </columns>
         <placeholder><Label text="No findings to display." styleClass="muted"/></placeholder>
     </TableView>

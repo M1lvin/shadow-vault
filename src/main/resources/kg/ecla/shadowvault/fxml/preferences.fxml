@@ -1,24 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="preferencesCard" styleClass="dialog-card,preferences" maxWidth="792" prefHeight="610" maxHeight="610" minHeight="0" spacing="16">
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="preferencesCard" styleClass="gap-16,dialog-card,preferences" maxWidth="792" prefHeight="610" maxHeight="610" minHeight="0">
     <StackPane fx:id="setupHeader" prefHeight="96" minHeight="96" managed="false" visible="false">
-        <HBox alignment="CENTER_LEFT" styleClass="setup-heading" spacing="14">
+        <HBox alignment="CENTER_LEFT" styleClass="gap-12,setup-heading">
             <VBox alignment="CENTER_LEFT" spacing="3">
-                <Label text="PERSONALIZE YOUR VAULT" styleClass="eyebrow"/>
+                <Label text="Personalize your vault" styleClass="eyebrow"/>
                 <Label fx:id="stepTitle" styleClass="heading"/>
             </VBox>
             <Region HBox.hgrow="ALWAYS"/>
             <Label fx:id="preferencesStep" styleClass="chip"/>
         </HBox>
     </StackPane>
-    <HBox fx:id="stepProgress" alignment="CENTER" spacing="12" managed="false" visible="false" mouseTransparent="true"/>
-    <HBox fx:id="settingsHeading" alignment="CENTER_LEFT" spacing="12">
+    <HBox styleClass="gap-12" fx:id="stepProgress" alignment="CENTER" managed="false" visible="false" mouseTransparent="true"/>
+    <HBox styleClass="gap-12" fx:id="settingsHeading" alignment="CENTER_LEFT">
         <Label fx:id="preferencesTitle" text="Settings" styleClass="heading"/>
         <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="customizeDashboard" text="Dashboard layout" styleClass="link-button"/>
         <Button fx:id="guidedSetup" text="Guided setup" styleClass="link-button" onAction="#guide"/>
     </HBox>
-    <HBox fx:id="settingsTabs" styleClass="tab-track" spacing="4">
+    <HBox fx:id="settingsTabs" styleClass="gap-4,tab-track">
         <Button text="Appearance" fx:id="styleTab" styleClass="pref-tab" HBox.hgrow="ALWAYS" prefWidth="170"/>
         <Button text="Workspace" fx:id="workspaceTab" styleClass="pref-tab" HBox.hgrow="ALWAYS" prefWidth="170"/>
         <Button text="Privacy" fx:id="privacyTab" styleClass="pref-tab" HBox.hgrow="ALWAYS" prefWidth="170"/>
@@ -26,15 +27,15 @@
     </HBox>
     <ScrollPane fx:id="settingsScroll" fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" minHeight="0">
         <StackPane alignment="TOP_LEFT" styleClass="pref-content">
-            <VBox fx:id="stylePage" spacing="13">
+            <VBox styleClass="gap-12" fx:id="stylePage">
                 <Label text="Choose a theme" styleClass="field-label"/>
                 <FlowPane fx:id="themeChoices" hgap="8" vgap="8" prefWrapLength="680"/>
-                <HBox spacing="12" alignment="CENTER_LEFT">
+                <HBox styleClass="gap-12" alignment="CENTER_LEFT">
                     <Label text="Accent" styleClass="field-label" minWidth="98"/>
-                    <HBox fx:id="swatches" spacing="10"/>
+                    <HBox styleClass="gap-8" fx:id="swatches"/>
                     <Label fx:id="accentName" styleClass="muted"/>
                 </HBox>
-                <HBox spacing="14" alignment="CENTER_LEFT">
+                <HBox styleClass="gap-12" alignment="CENTER_LEFT">
                     <Label text="Motion" styleClass="field-label" minWidth="96"/>
                     <ComboBox fx:id="motionStyle" accessibleText="Motion" prefWidth="152"/>
                     <Button text="Preview" fx:id="previewMotion" onAction="#animate" styleClass="link-button"/>
@@ -42,7 +43,7 @@
                     <Label text="List spacing" styleClass="field-label"/>
                     <ComboBox fx:id="density" accessibleText="List spacing" prefWidth="142"/>
                 </HBox>
-                <HBox spacing="12" alignment="CENTER_LEFT">
+                <HBox styleClass="gap-12" alignment="CENTER_LEFT">
                     <CheckBox fx:id="rounded" text="Rounded corners"/>
                     <Label text="Text size" styleClass="field-label"/><ComboBox fx:id="textSize" accessibleText="Text size" prefWidth="100"/>
                     <CheckBox fx:id="landscape" text="Scenic header"/>
@@ -50,7 +51,7 @@
                         <tooltip><Tooltip text="Stars, clouds and ripples in Glide mode"/></tooltip>
                     </CheckBox>
                 </HBox>
-                <HBox fx:id="previewRow" spacing="12" alignment="CENTER_LEFT" styleClass="preview-row">
+                <HBox fx:id="previewRow" alignment="CENTER_LEFT" styleClass="gap-12,preview-row">
                     <Label fx:id="previewBadge"/>
                     <VBox spacing="1" alignment="CENTER_LEFT">
                         <Label text="Design archive" styleClass="field-label"/>
@@ -59,16 +60,16 @@
                     <Region HBox.hgrow="ALWAYS"/>
                     <Label fx:id="previewTag"/>
                     <Region HBox.hgrow="ALWAYS"/>
-                    <Label text="LIVE PREVIEW" styleClass="eyebrow"/>
+                    <Label text="Live preview" styleClass="eyebrow"/>
                 </HBox>
             </VBox>
-            <VBox fx:id="workspacePage" spacing="17">
+            <VBox styleClass="gap-16" fx:id="workspacePage">
                 <Label text="Make the vault yours" styleClass="subheading"/>
-                <HBox alignment="CENTER_LEFT" spacing="12">
+                <HBox styleClass="gap-12" alignment="CENTER_LEFT">
                     <Label text="Profile icon" minWidth="152" styleClass="field-label"/>
-                    <HBox fx:id="avatars" spacing="10"/>
+                    <HBox styleClass="gap-8" fx:id="avatars"/>
                 </HBox>
-                <HBox alignment="CENTER_LEFT" spacing="12">
+                <HBox styleClass="gap-12" alignment="CENTER_LEFT">
                     <Label text="After sign-in" styleClass="field-label"/>
                     <ComboBox fx:id="startPage" accessibleText="After sign-in" prefWidth="178"/>
                     <Region HBox.hgrow="ALWAYS"/>
@@ -79,7 +80,7 @@
                 <CheckBox fx:id="showWebsites" text="Show website addresses in the list"/>
                 <CheckBox fx:id="showColumns" text="Keep category and date columns beside the details panel"/>
                 <CheckBox fx:id="showCounts" text="Show counts in the sidebar"/>
-                <HBox spacing="9" alignment="CENTER_LEFT" styleClass="shortcuts">
+                <HBox alignment="CENTER_LEFT" styleClass="gap-8,shortcuts">
                     <Label text="Ctrl F" styleClass="keycap"/><Label text="Search" styleClass="muted,small"/>
                     <Region HBox.hgrow="ALWAYS"/>
                     <Label text="Ctrl N" styleClass="keycap"/><Label text="New item" styleClass="muted,small"/>
@@ -89,18 +90,18 @@
                     <Label text="Ctrl ," styleClass="keycap"/><Label text="Settings" styleClass="muted,small"/>
                 </HBox>
             </VBox>
-            <VBox fx:id="privacyPage" spacing="15">
+            <VBox styleClass="gap-16" fx:id="privacyPage">
                 <Label text="Privacy on this device" styleClass="subheading"/>
-                <HBox alignment="CENTER_LEFT" spacing="12">
+                <HBox styleClass="gap-12" alignment="CENTER_LEFT">
                     <Label text="Lock after inactivity" styleClass="field-label" minWidth="232"/>
                     <ComboBox fx:id="idleTime" accessibleText="Lock after inactivity" prefWidth="156"/>
                     <Label text="Ctrl+L to lock now" styleClass="muted"/>
                 </HBox>
-                <HBox alignment="CENTER_LEFT" spacing="12">
+                <HBox styleClass="gap-12" alignment="CENTER_LEFT">
                     <Label text="Clear unchanged clipboard" styleClass="field-label" minWidth="232"/>
                     <ComboBox fx:id="clipboardTime" accessibleText="Clear unchanged clipboard" prefWidth="156"/>
                 </HBox>
-                <HBox alignment="CENTER_LEFT" spacing="12">
+                <HBox styleClass="gap-12" alignment="CENTER_LEFT">
                     <Label text="Hide revealed passwords" styleClass="field-label" minWidth="232"/>
                     <ComboBox fx:id="revealTime" accessibleText="Hide revealed passwords" prefWidth="156"/>
                 </HBox>
@@ -108,10 +109,10 @@
                 <CheckBox fx:id="hideOwner" text="Hide my name and initial in the workspace"/>
                 <Label text="Locking signs you out and discards unsaved drafts. Save before stepping away." wrapText="true" styleClass="muted,small"/>
             </VBox>
-            <VBox fx:id="generatorPage" spacing="18">
+            <VBox styleClass="gap-16" fx:id="generatorPage">
                 <Label text="Password defaults" styleClass="subheading"/>
                 <Label text="Start with these options in the generator and login editor." styleClass="muted"/>
-                <HBox alignment="CENTER_LEFT" spacing="16">
+                <HBox styleClass="gap-16" alignment="CENTER_LEFT">
                     <Label text="Length" styleClass="field-label"/>
                     <Slider fx:id="presetLength" accessibleText="Length" HBox.hgrow="ALWAYS" min="8" max="64" blockIncrement="1" majorTickUnit="8" minorTickCount="7" snapToTicks="true"/>
                     <Label fx:id="presetLengthLabel" styleClass="chip" minWidth="44" alignment="CENTER"/>
@@ -128,7 +129,7 @@
         </StackPane>
     </ScrollPane>
     <Label fx:id="preferencesStatus" styleClass="muted,small" wrapText="true" minHeight="-Infinity"/>
-    <HBox spacing="10" alignment="CENTER_RIGHT">
+    <HBox styleClass="gap-8" alignment="CENTER_RIGHT">
         <Button fx:id="resetPreferences" text="Reset to defaults" styleClass="link-button" onAction="#reset"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="cancelPreferences" text="Cancel" onAction="#cancel" cancelButton="true"/>

@@ -28,14 +28,15 @@ final class PasswordAudit {
         var findings = new ArrayList<Finding>();
         for (var row : rows) {
             var reasons = new ArrayList<>(weaknesses(row.password()));
-            if (!reasons.isEmpty()) weak++;
+            boolean isWeak = !reasons.isEmpty();
+            if (isWeak) weak++;
             if (row.password().isEmpty()) reasons.add("Missing password in stored login.");
             int count = frequencies.getOrDefault(row.password(), 0);
             if (count > 1) {
                 reused++;
                 reasons.add("Used in " + count + " items.");
             }
-            if (!reasons.isEmpty()) findings.add(new Finding(row.id(), row.title(), row.category(), reasons));
+            if (!reasons.isEmpty()) findings.add(new Finding(row.id(), row.title(), row.category(), isWeak, count > 1, reasons));
         }
         int groups = (int) frequencies.values().stream().filter(count -> count > 1).count();
         return new SecurityReport(rows.size(), weak, reused, groups, findings);

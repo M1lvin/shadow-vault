@@ -79,6 +79,7 @@ final class VaultController {
     private List<Category> choices = List.of();
     private Listing sidebarData;
     private Category sidebarChoice;
+    private DashboardController layoutPreview;
     private DetailsController details;
     private EditorController editor;
     private CategoriesController categoryPage;
@@ -232,7 +233,7 @@ final class VaultController {
 
     void welcome() {
         if (!context.preferences.configured()) settings(true);
-        else if (context.needsTour()) quickTour();
+
     }
 
     @FXML private void actions() {
@@ -255,7 +256,7 @@ final class VaultController {
             if (shelf != Shelf.NOTES) commands.add(action("New note", "Ctrl+Shift+N", this::addNote));
         }
         commands.add(action("All items", "", this::all));
-        commands.add(action("Secure Notes", "", this::notes));
+        commands.add(action("Secure notes", "", this::notes));
         commands.add(action("Categories", "", this::manage));
         commands.add(action("Logins", "", this::logins));
         commands.add(action("Recently updated", "", this::recent));
@@ -272,13 +273,16 @@ final class VaultController {
                     () -> toggleFavorite(current.id())));
         }
         commands.add(action("New category", "", this::addCategory));
-        commands.add(action("Password Generator", "", this::generator));
-        commands.add(action("Security Center", "", this::securityCenter));
-        commands.add(action("Backup & Restore", "", this::backup));
+        commands.add(action("Password generator", "", this::generator));
+        commands.add(action("Security center", "", this::securityCenter));
+        commands.add(action("Backup & restore", "", this::backup));
         commands.add(action("Settings", "Ctrl+,", this::settings));
         commands.add(action("Quick tour", "", this::quickTour));
         commands.add(action("Lock vault", "Ctrl+L", lock::request));
-        var controller = new ActionsController(commands, this::dismiss);
+        var controller = new ActionsController(commands, this::dismiss, (item, login) -> {
+            dismiss();
+            quickCopy(item, login);
+        });
         try {
             clearDetails();
             modal(Navigator.load("actions", controller));
@@ -311,14 +315,14 @@ final class VaultController {
 
     private void settings(boolean setup) {
         if (writing || overlay.isVisible() || (categoryPage != null && categoryPage.isLoading())) return;
+        var previousHome = preferences().home();
         var controller = new PreferencesController(context.preferences, tasks, this::preview, this::openGuide, saved -> {
             clearModal();
             workspace.setVisible(true);
             applyPreferences(preferences(), saved ? preferences().sort() : sortOrder.getValue());
             if (saved && generatorPage != null) generatorPage.apply(preferences());
-            if (setup) {
+            if (setup || saved && previousHome != preferences().home() && home != null) {
                 openStartPage();
-                if (context.needsTour()) quickTour();
             } else if (categoryPage != null) refreshCategories(filter.getValue());
             else if (!toolsOpen()) refresh(selectedId());
             if (!overlay.isVisible() && !setup) openPreferences.requestFocus();
@@ -327,8 +331,11 @@ final class VaultController {
             var panel = Navigator.load("preferences", controller);
             clearDetails();
             modal(panel);
-            if (setup) controller.guide();
-            else controller.focus();
+            if (setup) controller.chooseTheme();
+            else {
+                controller.dashboardAction(() -> customizeDashboard(controller));
+                controller.focus();
+            }
         } catch (IOException e) {
             if (setup) {
                 workspace.setVisible(true);
@@ -388,11 +395,7 @@ final class VaultController {
             case B -> toggleSidebar();
             case K -> actions();
             case COMMA -> settings();
-            case F -> {
-                if (!itemsPage.isVisible()) showItems(false, Category.ALL);
-                search.requestFocus();
-                search.selectAll();
-            }
+            case F -> focusSearch();
             case N -> {
                 if (home != null) newDashboardItem(event.isShiftDown());
                 else if (!itemsPage.isVisible() || add.isDisabled()) return;
@@ -452,7 +455,7 @@ final class VaultController {
         animatePage(itemsPage);
         pageTitle.setText(switch (next) {
             case ALL -> "All items";
-            case NOTES -> "Secure Notes";
+            case NOTES -> "Secure notes";
             case LOGINS -> "Logins";
             case FAVORITES -> "Favorites";
         });
@@ -548,6 +551,8 @@ final class VaultController {
         cancelList.run();
         clearDetails();
         for (Button button : List.of(all, notes, manage, dashboard, showStars)) button.getStyleClass().remove("active");
+        categories.getChildren().forEach(node -> node.getStyleClass().remove("active"));
+        selectionRail.setVisible(true);
         nav.getStyleClass().add("active");
         highlightNav(nav);
         itemsPage.setVisible(false);
@@ -604,29 +609,47 @@ final class VaultController {
 
     void lockVault() { lock.request(); }
 
-    void customizeDashboard() {
-        if (home == null || writing || overlay.isVisible()) return;
-        var controller = new DashboardEditorController(dashboardLayout(), home::previewLayout, this::saveDashboard, () -> {
-            dismiss();
-            home.focusCustomize();
-        });
+    void customizeDashboard() { customizeDashboard(null); }
+
+    private void customizeDashboard(PreferencesController preferencesPanel) {
+        if (writing || (overlay.isVisible() && preferencesPanel == null)) return;
         try {
+            // Outside Dashboard, use a separate preview without changing the underlying page.
+            if (home == null) {
+                layoutPreview = new DashboardController(this, context.vault, screenTasks(), session, context.clock);
+                Navigator.load("dashboard", layoutPreview);
+                layoutPreview.refreshPreview();
+            }
+            var source = home == null ? layoutPreview : home;
+            Runnable back = () -> {
+                if (preferencesPanel == null) {
+                    dismiss();
+                } else {
+                    if (layoutPreview != null) layoutPreview.close();
+                    layoutPreview = null;
+                    overlay.getChildren().setAll(preferencesPanel.card());
+                    preferencesPanel.focus();
+                }
+            };
+            var controller = new DashboardEditorController(dashboardLayout(), source::previewLayout,
+                    (value, failed) -> saveDashboard(value, failed, back), back);
             modal(Navigator.load("dashboard-editor", controller));
             controller.focus();
         } catch (IOException e) {
-            home.error("Could not open dashboard settings.");
+            if (layoutPreview != null) layoutPreview.close();
+            layoutPreview = null;
+            notifyUser("Could not open dashboard settings.", false);
         }
     }
 
-    private void saveDashboard(DashboardLayout value, Runnable failed) {
+    private void saveDashboard(DashboardLayout value, Runnable failed, Runnable back) {
         tasks.run(() -> {
             if (!context.auth.isCurrent(session)) throw new IllegalStateException();
             context.dashboard.save(value);
             return value;
         }, saved -> {
-            clearModal();
-            home.applyLayout(saved);
-            home.focusCustomize();
+            if (home != null) home.applyLayout(saved);
+            back.run();
             notifyUser("Dashboard saved", true);
         }, _ -> failed.run());
     }
@@ -705,7 +728,7 @@ final class VaultController {
 
     @FXML void generator() {
         if (generatorPage != null) return;
-        var controller = new GeneratorController(screenTasks(), clipboard, preferences(), null, () -> {});
+        var controller = new GeneratorController(screenTasks(), clipboard, preferences(), this::useInNewLogin, null);
         try {
             var panel = Navigator.load("generator", controller);
             var page = new StackPane(panel);
@@ -722,12 +745,26 @@ final class VaultController {
         }
     }
 
+    private void useInNewLogin(String password) {
+        if (generatorPage == null || overlay.isVisible() || writing) return;
+        var source = generatorPage;
+        source.conceal();
+        cancelRead.run();
+        cancelRead = tasks.run(() -> context.vault.categories(session), groups -> {
+            if (source != generatorPage || overlay.isVisible()) return;
+            choices = groups.stream().map(CategorySummary::category).toList();
+            all();
+            openEditor(null, null, EntryType.LOGIN);
+            if (editor != null) editor.usePassword(password);
+        }, _ -> notifyUser("Could not open a new login.", false));
+    }
+
     @FXML void securityCenter() {
         if (auditPage != null) {
             auditPage.refresh();
             return;
         }
-        var controller = new SecurityCenterController(screenTasks(), session, context.vault, this::openFinding);
+        var controller = new SecurityCenterController(screenTasks(), session, context.vault, this::openFinding, this::changePassword);
         try {
             showTool(Navigator.load("security-center", controller), securityCenter);
             auditPage = controller;
@@ -735,7 +772,7 @@ final class VaultController {
             controller.refresh();
         } catch (IOException e) {
             controller.close();
-            showError("Could not open Security Center.");
+            showError("Could not open Security center.");
         }
     }
 
@@ -751,7 +788,7 @@ final class VaultController {
             controller.focus();
         } catch (IOException e) {
             controller.close();
-            showError("Could not open Backup & Restore.");
+            showError("Could not open Backup & restore.");
         }
     }
 
@@ -760,6 +797,11 @@ final class VaultController {
         if (home != null) home.refresh();
         else if (!toolsOpen() && categoryPage == null) refresh(null);
         openBackup.requestFocus();
+    }
+
+    private void changePassword(SecurityReport.Finding finding) {
+        if (auditPage == null || overlay.isVisible()) return;
+        openItemDialog(finding.id(), auditPage::openFailed, true);
     }
 
     private void openFinding(SecurityReport.Finding finding) {
@@ -779,6 +821,10 @@ final class VaultController {
     }
 
     private void openItemDialog(UUID id, Runnable failed) {
+        openItemDialog(id, failed, false);
+    }
+
+    private void openItemDialog(UUID id, Runnable failed, boolean change) {
         cancelRead.run();
         cancelRead = tasks.run(() -> {
             var groups = context.vault.categories(session);
@@ -786,7 +832,11 @@ final class VaultController {
             return new FindingDetails(groups.stream().map(CategorySummary::category).toList(), data);
         }, found -> {
             choices = found.categories();
-            displayDetails(id, found.data(), true);
+            if (change) {
+                edit(id, found.data());
+                var target = editor;
+                Platform.runLater(() -> { if (target != null && editor == target) target.focusPassword(); });
+            } else displayDetails(id, found.data(), true);
         }, e -> failed.run());
     }
 
@@ -941,6 +991,14 @@ final class VaultController {
         table.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("simple"), !full);
     }
 
+    @FXML private Button railLogo, railSearch;
+
+    @FXML private void focusSearch() {
+        if (!itemsPage.isVisible()) all();
+        search.requestFocus();
+        search.selectAll();
+    }
+
     @FXML private void toggleSidebar() {
         panelsLayout.toggle();
         applySidebar();
@@ -952,6 +1010,12 @@ final class VaultController {
         for (Node node : List.of(wordmark, toolsLabel, categoryHeader, categoryScroll, helpBar,
                 profileName, profileAvatar, sidebarGrip)) visible(node, !collapsed);
         visible(railSpacer, collapsed);
+        visible(collapseSidebar, !collapsed);
+        visible(railLogo, collapsed);
+        if (sidebarChoice != null && !toolsOpen() && categoryPage == null)
+            selectionRail.setVisible(collapsed || Category.ALL.equals(sidebarChoice));
+        visible(railSearch, collapsed);
+        railSearch.setGraphic(Glyph.SEARCH.icon());
         String action = collapsed ? "Expand sidebar" : "Collapse sidebar";
         collapseSidebar.setTooltip(new Tooltip(action + "  ·  Ctrl+B"));
         collapseSidebar.setAccessibleText(action);
@@ -991,14 +1055,16 @@ final class VaultController {
 
     private void navigation(Listing data, Category choice) {
         boolean managing = categoryPage != null;
+        boolean filtering = !managing && home == null && !Category.ALL.equals(choice);
         boolean starred = !managing && home == null && shelf == Shelf.FAVORITES;
+        selectionRail.setVisible(!filtering || panelsLayout.collapsed());
         highlightNav(home != null ? dashboard : managing ? manage : starred ? showStars : shelf == Shelf.NOTES ? notes : all);
-        navButton(showStars, Glyph.STAR.icon(), "Favorites", library().current().stars().size(), starred);
+        navButton(showStars, Glyph.STAR.icon(), "Favorites", library().current().stars().size(), starred && !filtering);
         if (library().unavailable()) notifyUser("Local display preferences unavailable. Check folder permissions.", false);
         navButton(all, Glyph.LIBRARY.icon(), "All items", data.itemCount(),
-                !managing && !starred && home == null && shelf != Shelf.NOTES);
-        navButton(notes, Glyph.PAPER.icon(), "Secure Notes", data.noteCount(),
-                !managing && home == null && shelf == Shelf.NOTES);
+                !filtering && !managing && !starred && home == null && shelf != Shelf.NOTES);
+        navButton(notes, Glyph.PAPER.icon(), "Secure notes", data.noteCount(),
+                !filtering && !managing && home == null && shelf == Shelf.NOTES);
         navButton(manage, Glyph.FOLDER.icon(), "Categories", Math.max(0, data.groups().size() - 1), managing);
         renderSidebarCategories(data, choice);
         compactNavigation();
@@ -1028,7 +1094,7 @@ final class VaultController {
             button.setMaxWidth(Double.MAX_VALUE);
             var marker = new Label();
             ItemCells.categoryMark(marker, category, style(category));
-            navButton(button, marker, category.name(), count, category.equals(choice));
+            navButton(button, marker, category.name(), count, categoryPage == null && !toolsOpen() && category.equals(choice));
             if (pinned) {
                 var pin = Glyph.PIN.icon();
                 pin.getStyleClass().add("pin-mark");
@@ -1243,7 +1309,7 @@ final class VaultController {
 
     void quickCopy(Item item, boolean login) {
         if (item == null || item.type() != EntryType.LOGIN || overlay.isVisible() || writing
-                || !context.auth.isCurrent(session) || (home != null && !home.ready())) return;
+                || !context.auth.isCurrent(session)) return;
         cancelCopy.run();
         cancelCopy = tasks.run(() -> {
             var data = context.vault.read(session, item.id());
@@ -1254,6 +1320,11 @@ final class VaultController {
             String result = value.isEmpty() ? "This field is empty." : clipboard.copy(value);
             if (!result.startsWith("Copied.")) notifyUser(result, false);
         }, _ -> notifyUser("Could not read this item.", false));
+    }
+
+    Runnable loginLabel(Item item, Consumer<String> display) {
+        return tasks.run(() -> context.vault.loginLabel(session, item.id()), display,
+                _ -> display.accept("Login unavailable"));
     }
 
     private void select(Item item) {
@@ -1470,6 +1541,8 @@ final class VaultController {
     }
 
     void clearModal() {
+        if (layoutPreview != null) layoutPreview.close();
+        layoutPreview = null;
         if (palette != null) palette.close();
         palette = null;
         if (setupWindow != null) {

@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="dialog-card" spacing="16" maxWidth="560" maxHeight="-Infinity">
-    <Label text="Backup &amp; Restore" styleClass="heading"/>
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="gap-16,dialog-card" maxWidth="560" maxHeight="-Infinity">
+    <Label text="Backup &amp; restore" styleClass="heading"/>
     <Label text="Save a copy of the vault database. The copy includes accounts, categories and encrypted entries."
            styleClass="muted" wrapText="true"/>
-    <HBox fx:id="backupActions" spacing="10">
+    <HBox styleClass="gap-8" fx:id="backupActions">
         <Button fx:id="createBackup" text="Create backup" onAction="#create" styleClass="primary"/>
         <Button fx:id="chooseRestore" text="Choose backup to restore" onAction="#restore"/>
     </HBox>
-    <VBox fx:id="restoreConfirmation" spacing="10" visible="false" managed="false" styleClass="count-tile">
+    <VBox fx:id="restoreConfirmation" visible="false" managed="false" styleClass="gap-8,count-tile">
         <Label text="Replace the current vault?" styleClass="subheading" wrapText="true"/>
         <Label fx:id="restoreName" styleClass="field-label" wrapText="true" maxHeight="52"/>
         <Label fx:id="restoreInfo" styleClass="muted,small" wrapText="true"/>
         <Label text="You will need the account and master password from this backup to sign in." wrapText="true"/>
         <Label text="Before replacing all entries, a copy of your current vault will be saved in your .shadowvault folder as before-restore-*.db." styleClass="muted" wrapText="true"/>
-        <HBox spacing="10" alignment="CENTER_RIGHT">
+        <HBox styleClass="gap-8" alignment="CENTER_RIGHT">
             <Button fx:id="cancelRestore" text="Cancel" onAction="#cancel" defaultButton="true"/>
             <Button fx:id="confirmRestore" text="Replace vault" onAction="#confirm" styleClass="danger"/>
         </HBox>

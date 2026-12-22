@@ -97,6 +97,11 @@ final class EditorController {
 
     void usePassword(String value) { password.setText(value); }
 
+    void focusPassword() {
+        password.requestFocus();
+        password.selectAll();
+    }
+
     void focusGenerator() { generatorButton.requestFocus(); }
 
     void clear() {

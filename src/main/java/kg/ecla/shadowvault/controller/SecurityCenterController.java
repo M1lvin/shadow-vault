@@ -15,12 +15,18 @@ final class SecurityCenterController implements AutoCloseable {
     @FXML private Button refreshAudit, openFinding;
     @FXML private TableView<Finding> findings;
     @FXML private TableColumn<Finding, String> findingTitle, findingCategory, findingReasons;
+    @FXML private ToggleGroup filters;
+    @FXML private ToggleButton onlyWeak, onlyReused;
+    @FXML private TableColumn<Finding, String> changeColumn;
+    private SecurityReport report;
+    private final Consumer<Finding> change;
     private final Tasks tasks;
     private final Session session;
     private final VaultService service;
     private final Consumer<Finding> open;
 
-    SecurityCenterController(Tasks tasks, Session session, VaultService service, Consumer<Finding> open) {
+    SecurityCenterController(Tasks tasks, Session session, VaultService service, Consumer<Finding> open, Consumer<Finding> change) {
+        this.change = change;
         this.tasks = tasks;
         this.session = session;
         this.service = service;
@@ -39,14 +45,37 @@ final class SecurityCenterController implements AutoCloseable {
         findingReasons.setCellFactory(column -> new TableCell<>() {
             private final Label label = new Label();
             {
+                label.getStyleClass().addAll("type-13", "finding-reasons");
                 label.setWrapText(true);
-                label.maxWidthProperty().bind(column.widthProperty().subtract(24));
+                label.prefWidthProperty().bind(column.widthProperty().subtract(28));
                 label.setMinHeight(USE_PREF_SIZE);
+            }
+            @Override protected double computePrefHeight(double width) {
+                if (isEmpty()) return super.computePrefHeight(width);
+                return Math.max(60, Math.ceil(label.prefHeight(column.getWidth() - 28)) + 24);
             }
             @Override protected void updateItem(String reason, boolean empty) {
                 super.updateItem(reason, empty);
                 label.setText(empty ? "" : reason);
                 setGraphic(empty ? null : label);
+            }
+        });
+        filters.selectedToggleProperty().addListener((_, previous, current) -> {
+            if (current == null) filters.selectToggle(previous);
+            else filter();
+        });
+        changeColumn.setCellFactory(_ -> new TableCell<>() {
+            final Button edit = new Button("Change password");
+            {
+                edit.getStyleClass().add("link-button");
+                edit.setOnAction(_ -> {
+                    var row = getTableRow().getItem();
+                    if (row != null) change.accept(row);
+                });
+            }
+            @Override protected void updateItem(String value, boolean empty) {
+                super.updateItem(value, empty);
+                setGraphic(empty ? null : edit);
             }
         });
         openFinding.disableProperty().bind(findings.getSelectionModel().selectedItemProperty().isNull());
@@ -58,6 +87,7 @@ final class SecurityCenterController implements AutoCloseable {
     @FXML void refresh() {
         if (refreshAudit.isDisabled()) return;
         refreshAudit.setDisable(true);
+        report = null;
         findings.getItems().clear();
         for (Label count : new Label[]{checked, attention, weak, reused}) count.setText("—");
         groupCount.setText("");
@@ -80,7 +110,16 @@ final class SecurityCenterController implements AutoCloseable {
         if (report.checked() == 0) auditStatus.setText("No passwords to check.");
         else if (report.attention() == 0) auditStatus.setText("No obvious issues found.");
         else auditStatus.setText("Select a finding to review the saved login.");
-        findings.getItems().setAll(report.findings());
+        this.report = report;
+        filter();
+    }
+
+    private void filter() {
+        if (report == null) return;
+        findings.getItems().setAll(report.findings().stream()
+                .filter(row -> !onlyWeak.isSelected() || row.weak())
+                .filter(row -> !onlyReused.isSelected() || row.reused()).toList());
+        if (report.attention() != 0) auditStatus.setText(findings.getItems().size() + " of " + report.attention() + " flagged");
     }
 
     @FXML private void open() {
@@ -97,6 +136,7 @@ final class SecurityCenterController implements AutoCloseable {
 
     @Override public void close() {
         tasks.close();
+        report = null;
         if (findings != null) findings.getItems().clear();
     }
 }

@@ -30,7 +30,7 @@ final class DashboardEditorController {
             STARS, new Tile("Favorites", Glyph.STAR, 3),
             FAVORITES, new Tile("Favorites", Glyph.STAR, 3),
             RECENT, new Tile("Recently updated", Glyph.CLOCK, 2),
-            SECURITY, new Tile("Security Center", Glyph.SHIELD, 1),
+            SECURITY, new Tile("Security center", Glyph.SHIELD, 1),
             BACKUP, new Tile("Vault backup", Glyph.CLOUD, 6),
             ACTIONS, new Tile("Quick actions", Glyph.AUTO, 4),
             CATEGORIES, new Tile("Categories", Glyph.FOLDER, 5));
@@ -236,7 +236,7 @@ final class DashboardEditorController {
             pane.getChildren().add(tile(group.get(index), area, index));
         }
         if (group.isEmpty()) {
-            var hint = new Label(area == COUNTERS ? "Drop a counter here" : "Drop a block here");
+            var hint = new Label(area == COUNTERS ? "Drop a shortcut here" : "Drop a block here");
             hint.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(hint, Priority.ALWAYS);
             hint.getStyleClass().addAll("muted", "drop-hint");
