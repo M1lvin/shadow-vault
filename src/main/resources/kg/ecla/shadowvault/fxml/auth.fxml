@@ -9,8 +9,8 @@
                 <Label text="Shadow Vault" styleClass="wordmark"/>
             </HBox>
             <Region VBox.vgrow="ALWAYS"/>
-            <Label text="Private by design." styleClass="poster-title" wrapText="true"/>
-            <Label text="Your passwords and notes stay on this device." styleClass="poster-subtitle" wrapText="true"/>
+            <Label text="Your offline password manager" styleClass="poster-title" wrapText="true"/>
+            <Label text="Save logins and private notes on this device." styleClass="poster-subtitle" wrapText="true"/>
         </VBox>
     </StackPane>
     <StackPane minWidth="488" prefWidth="548" maxWidth="548">

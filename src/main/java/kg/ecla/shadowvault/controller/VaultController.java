@@ -30,7 +30,7 @@ final class VaultController {
     @FXML private StackPane shell, overlay, inspector, pages;
     @FXML private BorderPane workspace;
     @FXML private StackPane masthead;
-    @FXML private Button openPreferences, quickTour, clearSearch;
+    @FXML private Button openPreferences, quickTour, clearSearch, logout;
     @FXML private Label searchHint, lockStatus, toolsLabel;
     @FXML private VBox sidebar, profileName;
     @FXML private HBox wordmark, categoryHeader, helpBar;
@@ -87,6 +87,7 @@ final class VaultController {
     private SecurityCenterController auditPage;
     private BackupController backupDialog;
     private TourController tour;
+    private boolean tourPending;
     private Node editorPane;
     private UUID editingId;
     private boolean updating, narrow, emptyVault, writing;
@@ -232,8 +233,14 @@ final class VaultController {
     }
 
     void welcome() {
+        tourPending = context.needsTour();
         if (!context.preferences.configured()) settings(true);
+    }
 
+    private void offerTour() {
+        if (!tourPending) return;
+        tourPending = false;
+        if (!overlay.isVisible() && !writing) quickTour();
     }
 
     @FXML private void actions() {
@@ -673,6 +680,7 @@ final class VaultController {
     void dashboardLoaded(Listing data) {
         choices = List.copyOf(data.counts().keySet());
         navigation(data, Category.ALL);
+        offerTour();
     }
 
     void newDashboardItem(boolean note) {
@@ -973,6 +981,7 @@ final class VaultController {
         }
         updating = false;
         select(selected());
+        offerTour();
     }
 
     private void updateChoices(Listing data, Category choice) {
@@ -1486,7 +1495,7 @@ final class VaultController {
         overlay.getChildren().setAll(node);
         node.addEventFilter(KeyEvent.KEY_PRESSED, VaultController::activateFocusedButton);
         visible(overlay, true);
-        Appearance.enter(node, preferences().motion(), 0, 14);
+        if (tour == null) Appearance.enter(node, preferences().motion(), 0, 14);
         Platform.runLater(() -> {
             Node title = node.lookup("#title");
             if (title instanceof TextField) title.requestFocus();
@@ -1501,19 +1510,37 @@ final class VaultController {
     }
 
     @FXML void quickTour() {
-        if (overlay.isVisible()) return;
-        var controller = new TourController(preferences().motion(), () -> {
-            context.completeTour();
-            dismiss();
-        });
+        if (overlay.isVisible() || writing) return;
+        tourPending = false;
+        boolean list = itemsPage.isVisible();
+        Button login = home != null && home.ready() ? home.loginButton()
+                : list && shelf != Shelf.NOTES && !add.isDisable() ? add : null;
+        TextField find = home != null ? home.searchField() : list ? search : null;
+        var steps = TourController.steps(login, find, all, notes, manage, openGenerator, openBackup, logout);
+        var controller = new TourController(steps, preferences().motion(), this::finishTour);
         try {
             var panel = Navigator.load("tour", controller);
+            if (home != null) controller.onClose(home.showToolbar());
             tour = controller;
+            overlay.getStyleClass().add("touring");
+            workspace.getStyleClass().add("touring");
             modal(panel);
             controller.focus();
         } catch (IOException e) {
             controller.close();
             showError("Could not open the quick tour.");
+        }
+    }
+
+    private void finishTour(Node target) {
+        if (tour == null || !context.auth.isCurrent(session)) return;
+        context.completeTour();
+        if (target instanceof Button button && !button.isDisable()) {
+            clearModal();
+            button.fire();
+        } else {
+            dismiss();
+            if (target instanceof TextField) target.requestFocus();
         }
     }
 
@@ -1550,8 +1577,12 @@ final class VaultController {
             setupWindow.hide();
             setupWindow = null;
         }
-        if (tour != null) tour.close();
-        tour = null;
+        if (tour != null) {
+            tour.close();
+            overlay.getStyleClass().remove("touring");
+            workspace.getStyleClass().remove("touring");
+            tour = null;
+        }
         if (backupDialog != null) backupDialog.close();
         backupDialog = null;
         if (editorGenerator != null) editorGenerator.close();

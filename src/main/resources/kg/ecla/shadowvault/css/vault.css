@@ -870,3 +870,33 @@
 .square .item-more, .square .toggle-button, .square .dashboard .dashboard-side .dash-panel {
     -fx-background-radius: 0; -fx-border-radius: 0;
 }
+
+/* The tour draws its own mask around one live control inside the standard modal layer. */
+.scrim.touring { -fx-padding: 0; -fx-background-color: transparent; }
+.tour-shade { -fx-fill: rgba(4, 10, 17, .70); -fx-stroke: transparent; }
+.touring .button.nav:disabled, .touring .button.ghost:disabled {
+    -fx-background-color: transparent; -fx-border-color: transparent; -fx-text-fill: -sv-text;
+}
+.touring .button.primary:disabled { -fx-background-color: -sv-accent; -fx-text-fill: -sv-ink; }
+.touring .text-input:disabled { -fx-text-fill: -sv-text; }
+.touring .button.tour-spot, .root .touring .button.tour-spot:focused {
+    -fx-background-color: transparent; -fx-border-color: -sv-accent;
+    -fx-border-radius: 12; -fx-border-width: 2; -fx-padding: 0;
+}
+.touring .button.tour-spot:hover { -fx-border-width: 3; }
+.tour-arrow {
+    -fx-fill: transparent; -fx-stroke: -sv-accent; -fx-stroke-width: 3;
+    -fx-stroke-line-join: round; -fx-stroke-line-cap: round;
+}
+.pearl .tour-arrow, .glacier .tour-arrow, .solstice .tour-arrow { -fx-stroke: white; }
+.tour-card.dialog-card {
+    -fx-padding: 17 21 20 21; -fx-background-radius: 16; -fx-border-radius: 16;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,.30), 24, .06, 0, 7);
+}
+.square .tour-card.dialog-card { -fx-background-radius: 4; -fx-border-radius: 4; }
+.tour-card .tour-mark { -fx-pref-width: 11; -fx-pref-height: 4; -fx-max-height: 4; -fx-background-radius: 3; -fx-background-color: -sv-edge; }
+.tour-card .tour-mark.filled { -fx-background-color: -sv-accent; }
+.tour-card #tourBody { -fx-line-spacing: 3; }
+.tour-card #tourSkip { -fx-text-fill: -sv-muted; }
+.tour-card #tourBack .icon { -fx-stroke: -sv-accent; }
+.tour-card #tourNext { -fx-min-width: 104; -fx-pref-height: 38; -fx-min-height: 38; }

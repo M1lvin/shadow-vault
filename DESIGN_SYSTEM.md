@@ -35,7 +35,8 @@
 ## Компоненты
 
 - При первом входе в [отдельном окне](docs/screenshots/p1-theme.png) доступны девять тем, Continue и Skip. Продолжить можно с исходной темой. Выбор влияет на предварительный вид окна. После сохранения выбор не предлагается повторно. Остальные настройки и прежний мастер из четырёх шагов доступны из Settings.
-- Quick tour запускается вручную из боковой панели. Содержимое меняется с учётом настроек движения.
+- При первом входе после выбора темы Quick tour ждёт загрузки Dashboard или списка. На затемнённом экране видны рамка вокруг элемента, изогнутая стрелка и карточка с прогрессом. Положение пересчитывается после компоновки JavaFX по фактическим координатам элемента. Для инструментов без строки поиска тур указывает на All items и Categories. На Dashboard заголовок возвращается в область видимости. После просмотра исходная прокрутка восстанавливается.
+- В Glide стрелка прорисовывается за 215 мс, в Fade появляется за 125 мс, в Off отображается сразу. Светлые темы используют белую стрелку на затемнённом фоне. Выделенную кнопку можно нажать, чтобы перейти к действию. Back, Next и клавиши ← и → переключают шаги. Skip tour и Escape завершают показ. Повторный запуск доступен из боковой панели и через Ctrl+K.
 
 - Встроенный Inter Regular, SemiBold и Bold, основной размер 13–17 px с шагом 1 px, вспомогательный текст около 0,88 em, заголовок 27 px. Пароль в деталях выводится шрифтом Consolas.
 - Стандартная рамка ОС, старт 1280×800, минимальный размер 1024×700 в пределах рабочей области. Боковая панель шириной 206–320 px, по умолчанию 224 px, в свёрнутом виде 70 px. Правая панель занимает 320–680 px, исходная ширина 430 px. При уменьшении окна рабочая ширина временно ограничивается. При ширине сцены меньше 1140 px детали открываются через View item, Enter или двойной щелчок. Высота строки TableView составляет 46, 62 или 76 px. В компактном режиме с крупным текстом выделяется 51 px.
@@ -76,7 +77,7 @@
 - [Стартовые категории в боковой панели](docs/screenshots/category-sidebar.png), [Categories](docs/screenshots/categories.png), [подтверждение удаления категории](docs/screenshots/category-delete.png).
 - [Generator](docs/screenshots/generator.png), [Security center](docs/screenshots/security-center.png), [генератор в редакторе при 1024×700](docs/screenshots/generator-dialog.png).
 - [Подтверждение восстановления](docs/screenshots/p0-restore.png).
-- [Quick tour на шаге про категории](docs/screenshots/quick-tour.png).
+- [Начало тура](docs/screenshots/tour-start.png) · [Заметки](docs/screenshots/quick-tour.png) · [Поиск](docs/screenshots/tour-search.png) · [Блокировка в Pearl](docs/screenshots/tour-lock.png).
 
 - [Настройки](docs/screenshots/personalize.png), [быстрые действия](docs/screenshots/quick-actions.png), [Glacier](docs/screenshots/glacier.png), [Dusk](docs/screenshots/dusk-workspace.png), [Solstice](docs/screenshots/solstice-workspace.png).
 

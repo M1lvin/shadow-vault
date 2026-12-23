@@ -721,6 +721,10 @@ class FxScenarioIT {
     private void manualSetup(boolean tour) throws Exception {
         setup(tour);
         press("savePreferences");
+        if (tour) {
+            until("first tour", () -> node("tourSkip") != null);
+            press("tourSkip");
+        }
         until("dashboard loaded", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
         assertNull(fx(() -> node("tourStep")));
         press("openPreferences");
@@ -1381,20 +1385,20 @@ class FxScenarioIT {
         type("username", "Demo");
         type("password", "temporary test phrase");
         press("submit");
-        until("workspace without tour", () -> node("add") != null && !node("add").isDisabled());
-        assertNull(fx(() -> node("tourStep")));
-        press("quickTour");
-        until("welcome tour", () -> node("tourStep") != null);
-        assertEquals("Step 1 of 4", fx(() -> label("tourStep")));
+        until("automatic tour", () -> node("tourStep") != null);
+        assertEquals("Step 1 of 6", fx(() -> label("tourStep")));
+        checkTip("add");
         key("tourNext", KeyCode.ENTER);
-        assertEquals("Organize your vault", fx(() -> label("tourTitle")));
+        assertEquals("Keep private notes", fx(() -> label("tourTitle")));
+        checkTip("notes");
         snapshot("quick-tour");
         press("tourBack");
-        assertEquals("Step 1 of 4", fx(() -> label("tourStep")));
-        press("tourNext");
-        press("tourNext");
-        press("tourNext");
-        assertEquals("Step 4 of 4", fx(() -> label("tourStep")));
+        assertEquals("Step 1 of 6", fx(() -> label("tourStep")));
+        for (String id : java.util.List.of("notes", "search", "openGenerator", "openBackup", "logout")) {
+            key("tourNext", KeyCode.RIGHT);
+            checkTip(id);
+        }
+        assertEquals("Step 6 of 6", fx(() -> label("tourStep")));
         press("tourNext");
         until("vault shown", () -> node("tourStep") == null && !node("add").isDisabled());
         close();
@@ -1405,6 +1409,90 @@ class FxScenarioIT {
         until("tour reopened", () -> node("tourStep") != null);
         key("tourNext", KeyCode.ESCAPE);
         until("tour skipped", () -> node("tourStep") == null && !node("add").isDisabled());
+    }
+
+    private void checkTip(String target) throws Exception {
+        until("tour points at " + target, () -> {
+            Node control = node(target), spot = node("tourSpot"), card = node("tourCard");
+            var box = control.localToScene(control.getLayoutBounds());
+            var focus = spot.localToScene(spot.getLayoutBounds());
+            var panel = card.localToScene(card.getLayoutBounds());
+            var arrow = (javafx.scene.shape.QuadCurve) node("tourArrow");
+            return focus.contains(box) && focus.getWidth() <= box.getWidth() + 12
+                    && !focus.intersects(panel) && panel.getMinY() >= 0 && panel.getMinX() >= 0
+                    && panel.getMaxY() <= stage.getScene().getHeight() && panel.getMaxX() <= stage.getScene().getWidth()
+                    && Math.min(Math.abs(arrow.getEndX() - focus.getMaxX()),
+                                Math.abs(arrow.getEndY() - focus.getMaxY())) < 12
+                    && !((Label) node("tourBody")).isTextTruncated() && !((Label) node("tourTitle")).isTextTruncated();
+        });
+    }
+
+    @Test void dashboardTourStartsAfterThemeAndOpensDraft() throws Exception {
+        setup(true);
+        press("savePreferences");
+        until("tour after theme", () -> activeWindow() == stage && node("tourStep") != null);
+        checkTip("dashLogin");
+        snapshot("tour-start");
+        fx(() -> { stage.setWidth(1024); stage.setHeight(700); return null; });
+        until("compact stage", () -> stage.getScene().getWidth() <= 1024);
+        checkTip("dashLogin");
+        key("tourNext", KeyCode.RIGHT);
+        checkTip("notes");
+        press("tourNext");
+        checkTip("dashSearch");
+        snapshot("tour-search");
+        key("tourNext", KeyCode.LEFT);
+        checkTip("notes");
+        press("tourBack");
+        press("tourSpot");
+        until("new draft", () -> node("tourStep") == null && node("save") != null);
+        press("cancel");
+        until("tour dismissed", () -> node("overlay") != null && !node("overlay").isVisible());
+        assertFalse(context.needsTour());
+        press("quickTour");
+        press("tourNext");
+        press("tourNext");
+        key("tourNext", KeyCode.F, true);
+        until("search from tour", () -> node("tourStep") == null && stage.getScene().getFocusOwner() == node("dashSearch"));
+        press("quickTour");
+        key("tourNext", KeyCode.L, true);
+        until("locked from tour", () -> node("submit") != null);
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        press("submit");
+        until("dashboard again", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
+        assertNull(fx(() -> node("tourStep")));
+    }
+
+    @Test void compactTourRespectsOffAndRemembersSkip() throws Exception {
+        prepareSignIn();
+        Files.writeString(temp.resolve("vault/.preferences-v1"),
+                "\ntheme=PEARL\ntextSize=17\nmotion=OFF\n", java.nio.file.StandardOpenOption.APPEND);
+        open(BackupController::chooseFile, true);
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        press("submit");
+        until("first visible tour", () -> node("tourStep") != null);
+        fx(() -> { stage.setWidth(1024); stage.setHeight(700); return null; });
+        checkTip("add");
+        assertFalse(fx(() -> node("tourCard").getProperties().containsKey("entrance")
+                || node("pointer").getProperties().containsKey("entrance")));
+        press("tourSkip");
+        waitForItems(0);
+        assertFalse(context.needsTour());
+        key("search", KeyCode.B, true);
+        key("search", KeyCode.K, true);
+        type("actionSearch", "Quick tour");
+        key("actionSearch", KeyCode.ENTER);
+        until("tour from palette", () -> node("tourStep") != null);
+        for (int i = 0; i < 5; i++) press("tourNext");
+        checkTip("logout");
+        snapshot("tour-lock");
+        press("tourSkip");
+        close();
+        open(BackupController::chooseFile, true);
+        signIn();
+        assertNull(fx(() -> node("tourStep")));
     }
 
     @Test void restoreFromUnlock() throws Exception {

@@ -224,6 +224,14 @@ final class DashboardController implements AutoCloseable {
     }
 
     boolean ready() { return ready; }
+    Button loginButton() { return dashLogin; }
+    TextField searchField() { return dashSearch; }
+
+    Runnable showToolbar() {
+        double previous = dashboardPage.getVvalue();
+        dashboardPage.setVvalue(dashboardPage.getVmin());
+        return () -> dashboardPage.setVvalue(previous);
+    }
 
     void refreshPreview() {
         previewOnly = true;
