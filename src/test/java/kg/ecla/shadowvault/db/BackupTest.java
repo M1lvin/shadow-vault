@@ -165,6 +165,28 @@ class BackupTest {
         }
     }
 
+    @Test void restoreAndUnlockShareTheAttemptLimit() throws Exception {
+        try (var f = new Fixture(temp.resolve("current.db"), "Owner")) {
+            Path backup = temp.resolve("previous.db");
+            f.backup.create(f.session, backup);
+            f.auth.logout();
+            var preview = f.backup.inspectAtSignIn(backup);
+            for (int attempt = 0; attempt < 4; attempt++) {
+                assertNull(f.auth.login("Owner", password("wrong")).session());
+            }
+            var rejected = f.backup.restoreAtSignIn(preview, "Owner", password("wrong"));
+            assertNull(rejected.restored());
+            assertTrue(rejected.lockedUntil() > 0);
+            var blocked = f.backup.restoreAtSignIn(preview, "Owner", password("Owner"));
+            assertNull(blocked.restored());
+            assertEquals(rejected.lockedUntil(), blocked.lockedUntil());
+            assertEquals(rejected.lockedUntil(), f.auth.login("Owner", password("Owner")).lockedUntil());
+            try (var files = Files.list(temp)) {
+                assertFalse(files.anyMatch(p -> p.getFileName().toString().startsWith("before-restore-")));
+            }
+        }
+    }
+
     @Test void unusableMetadataIsRejectedBeforeReplacement() throws Exception {
         Path original = temp.resolve("vault.db");
         try (var f = new Fixture(original, "Owner")) {

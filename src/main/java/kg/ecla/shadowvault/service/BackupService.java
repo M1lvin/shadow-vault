@@ -38,6 +38,26 @@ public final class BackupService {
         return files.inspect(source, () -> requireCurrent(session));
     }
 
+    // At sign-in only the selected external file can be inspected. Replacing the vault
+    // still requires the current owner's credentials, including the normal attempt limit.
+    public BackupDao.Preview inspectAtSignIn(Path source) throws IOException, SQLException {
+        return files.inspect(source, auth::requireLocked);
+    }
+
+    public record RestoreResult(AuthService.Status restored, long lockedUntil) {}
+
+    public RestoreResult restoreAtSignIn(BackupDao.Preview source, String username, char[] password)
+            throws IOException, SQLException {
+        var login = auth.login(username, password);
+        if (login.session() == null) return new RestoreResult(null, login.lockedUntil());
+        try {
+            return new RestoreResult(restore(login.session(), source), 0);
+        } finally {
+            // A failed restore must also leave the sign-in screen locked.
+            if (auth.isCurrent(login.session())) auth.logout();
+        }
+    }
+
     public AuthService.Status restore(Session session, BackupDao.Preview source) throws IOException, SQLException {
         long lockedUntil = files.restore(source, () -> requireCurrent(session), auth::logout);
         if (library != null) library.restored();

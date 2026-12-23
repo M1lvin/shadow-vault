@@ -3,12 +3,9 @@ package kg.ecla.shadowvault.controller;
 import java.util.Random;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.animation.FadeTransition;
 import javafx.beans.value.ObservableValue;
 import javafx.stage.Stage;
 import kg.ecla.shadowvault.model.Preferences;
-import javafx.animation.ParallelTransition;
-import javafx.animation.TranslateTransition;
 import javafx.util.Duration;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -29,6 +26,7 @@ final class Landscape extends Region {
             .flatMap(w -> w instanceof Stage stage ? stage.showingProperty().and(stage.iconifiedProperty().not())
                     : w.showingProperty()).orElse(false);
     private boolean moving;
+    private Color accent;
     private final Rectangle clip = new Rectangle();
     private final Size size;
     private Theme theme;
@@ -53,6 +51,7 @@ final class Landscape extends Region {
     }
 
     void live(Preferences p) {
+        accent = Color.web(Appearance.accent(p.theme(), p.accent()));
         moving = p.liveScenery() && p.motion() == Preferences.Motion.GLIDE;
         syncMotion();
     }
@@ -77,6 +76,15 @@ final class Landscape extends Region {
         double time = System.nanoTime() / 1e9;
         var g = sky.getGraphicsContext2D();
         g.clearRect(0, 0, w, h);
+        if (size == Size.POSTER) {
+            // The contour drawing stays cached. Only the small halo changes opacity.
+            double r = Math.min(w, h) * .14;
+            g.setGlobalAlpha(.09 + .06 * Math.sin(time * .9));
+            g.setFill(new RadialGradient(0, 0, .5, .5, .5, true, CycleMethod.NO_CYCLE,
+                    new Stop(0, accent), new Stop(1, Color.TRANSPARENT)));
+            g.fillOval(w * .63 - r, h * .355 - r, 2 * r, 2 * r);
+            return;
+        }
         int hour = java.time.LocalTime.now().getHour();
         Color light = hour < 6 || hour >= 21 ? Color.web("#161940")
                 : hour < 9 || hour >= 17 ? Color.web("#FFAF69") : Color.web("#8FDEF7");
@@ -84,9 +92,8 @@ final class Landscape extends Region {
         g.setFill(gradient(true, light, Color.TRANSPARENT));
         g.fillRect(0, 0, w, .65 * h);
         g.setFill(Color.WHITE);
-        boolean wide = size == Size.BANNER;
         for (int i = 0; i < 24; i++) {
-            double x = w * ((wide ? .3 : .05) + (i * .618 % 1) * (wide ? .44 : .9));
+            double x = w * (.3 + (i * .618 % 1) * .44);
             double y = h * (.03 + (i * .377 % 1) * .19);
             double glint = Math.pow((1 + Math.sin(time * 1.45 + i * 2.17)) / 2, 4);
             g.setGlobalAlpha(.1 + glint * .72);
@@ -102,39 +109,16 @@ final class Landscape extends Region {
             g.setGlobalAlpha(.055);
             g.setFill(new RadialGradient(0, 0, .5, .5, .5, true, CycleMethod.NO_CYCLE,
                     new Stop(0, Color.WHITE), new Stop(1, Color.TRANSPARENT)));
-            g.fillOval((x - .13) * w, y * h, .26 * w, (wide ? .065 : .021) * h);
+            g.fillOval((x - .13) * w, y * h, .26 * w, .065 * h);
         }
         g.setFill(Color.WHITE);
         for (int i = 0; i < 30; i++) {
             double ripple = Math.sin(time * 1.65 + i * 2.3);
-            double x = (wide ? .52 : .54) + (i * .61 % 1 - .5) * .19 + .009 * ripple;
-            double y = .699 + (i * .43 % 1) * (wide ? .078 : .052);
+            double x = .52 + (i * .61 % 1 - .5) * .19 + .009 * ripple;
+            double y = .699 + (i * .43 % 1) * .078;
             g.setGlobalAlpha(.16 + .14 * ripple);
             g.fillRect(w * x, h * y, w * (.021 + .012 * ripple), 1);
         }
-    }
-
-    // A brief streak high in the sky, drawn independently of the static scene.
-    void shootingStar() {
-        if (getScene() == null || getWidth() < 100) return;
-        double width = getWidth();
-        var trail = new Rectangle(76, 1.8, gradient(false, Color.TRANSPARENT, Color.WHITE));
-        trail.setManaged(false);
-        trail.setOpacity(0);
-        trail.setRotate(17);
-        trail.relocate(width * .47, getHeight() * .11);
-        getChildren().add(trail);
-        var move = new TranslateTransition(Duration.millis(1100), trail);
-        move.setToX(width * .31);
-        move.setToY(width * .095);
-        var flash = new FadeTransition(Duration.millis(550), trail);
-        flash.setFromValue(0);
-        flash.setToValue(.9);
-        flash.setAutoReverse(true);
-        flash.setCycleCount(2);
-        var animation = new ParallelTransition(move, flash);
-        animation.setOnFinished(e -> getChildren().remove(trail));
-        animation.play();
     }
 
     void setTheme(Theme value, boolean soft) {
@@ -150,17 +134,44 @@ final class Landscape extends Region {
                 new Stop(0, a), new Stop(1, b));
     }
 
-    private static void constellation(GraphicsContext g, double x, double y, double width) {
-        double[] xs = {x, x + width * .24, x + width * .45, x + width * .76, x + width};
-        double[] ys = {y, y - width * .16, y - width * .1, y - width * .25, y - width * .2};
-        g.strokePolyline(xs, ys, xs.length);
-        for (int i = 0; i < xs.length; i++) {
-            g.fillOval(xs[i] - 1.5, ys[i] - 1.5, 3, 3);
-            if (i == 1 || i == 4) {
-                g.fillRect(xs[i] - .5, ys[i] - 4, 1, 8);
-                g.fillRect(xs[i] - 4, ys[i] - .5, 8, 1);
-            }
+    /** Two families of contour lines leave the wordmark and the footer clear. */
+    private void horizon(GraphicsContext g, double w, double h) {
+        Color ink = accent == null ? Color.web(Appearance.accent(theme, Preferences.Accent.AUTO)) : accent;
+        double x = w * .63, y = h * .355, r = Math.min(w, h) * .088;
+        g.clearRect(0, 0, w, h);
+        g.setFill(new RadialGradient(0, 0, x, y, 6 * r, false, CycleMethod.NO_CYCLE,
+                new Stop(0, ink.deriveColor(0, 1, 1, .19)), new Stop(1, Color.TRANSPARENT)));
+        g.fillRect(0, 0, w, h);
+        g.setStroke(ink);
+        g.setLineWidth(1);
+        for (int i = 0; i < 3; i++) {
+            double radius = r * (1 + .45 * i);
+            g.setGlobalAlpha(.26 - .095 * i);
+            g.strokeOval(x - radius, y - radius, 2 * radius, 2 * radius);
         }
+        g.setGlobalAlpha(.95);
+        g.setFill(gradient(true, ink, ink.deriveColor(0, 1, 1, .04)));
+        g.fillOval(x - r * .61, y - r * .61, 1.22 * r, 1.22 * r);
+        for (int i = 0; i < 34; i++) {
+            double t = i / 33.0;
+            g.setGlobalAlpha(.54 * (1 - t) + .045);
+            g.beginPath();
+            g.moveTo(0, h * (.32 + .33 * t));
+            g.bezierCurveTo(.21*w, (.31+.18*t)*h, .31*w, (.59-.18*t)*h, .52*w, (.49+.12*t)*h);
+            g.bezierCurveTo(.72*w, (.395+.42*t)*h, .85*w, (.24+.19*t)*h, w, (.29+.31*t)*h);
+            g.stroke();
+        }
+        for (int i = 0; i < 31; i++) {
+            double t = i / 30.0;
+            g.setGlobalAlpha(i == 0 ? .95 : .68 * (1 - t) + .03);
+            g.setLineWidth(i == 0 ? 1.6 : 1);
+            g.beginPath();
+            g.moveTo(0, h * (.52 + .22 * t));
+            g.bezierCurveTo(.24*w, (.49+.38*t)*h, .27*w, (.305+.36*t)*h, .49*w, (.45+.19*t)*h);
+            g.bezierCurveTo(.69*w, (.582+.04*t)*h, .8*w, (.56-.09*t)*h, w, (.42+.33*t)*h);
+            g.stroke();
+        }
+        g.setGlobalAlpha(1);
     }
 
     // Leave the title area quiet. All curves are resampled at the current window size.
@@ -210,6 +221,10 @@ final class Landscape extends Region {
         canvas.setWidth(w);
         canvas.setHeight(h);
         var g = canvas.getGraphicsContext2D();
+        if (size == Size.POSTER) {
+            horizon(g, w, h);
+            return;
+        }
         var random = new Random(9172);
         String[] palette = switch (theme) {
             case OBSIDIAN -> new String[]{"#0D1018","#343B50","#B6BDD5","#F9FCFF","#566070","#333D52","#222B39","#10141D"};
@@ -236,7 +251,7 @@ final class Landscape extends Region {
                 new Stop(0, c[3].deriveColor(0, 1, 1, 0.62)), new Stop(1, Color.TRANSPARENT)));
         g.fillRect(0, 0, w, h);
         g.setFill(c[3]);
-        for (int i = 0; i < (size == Size.SWATCH ? 20 : 135); i++) {
+        for (int i = 0; i < 20; i++) {
             double x = w * random.nextDouble(), y = h * random.nextDouble() * .41;
             double d = random.nextDouble() * 1.8;
             g.setGlobalAlpha(.25 + .65 * random.nextDouble());
@@ -252,10 +267,6 @@ final class Landscape extends Region {
         for (double scale : new double[]{1.24, 1.67, 2.52}) {
             double a = radiusSun * scale;
             g.strokeOval(sunX - a, sunY - a, a * 2, a * 2);
-        }
-        if (size == Size.POSTER) {
-            constellation(g, w * .12, h * .24, w * .21);
-            constellation(g, w * .69, h * .12, w * .23);
         }
         g.fillOval(sunX - radiusSun, sunY - radiusSun, 2 * radiusSun, 2 * radiusSun);
         double shore = h * .69;
@@ -282,7 +293,7 @@ final class Landscape extends Region {
         }
         g.setFill(gradient(true, c[2], c[6]));
         g.fillRect(0, shore, w, h - shore);
-        for (int i = 0; i < (size == Size.SWATCH ? 50 : 700); i++) {
+        for (int i = 0; i < 50; i++) {
             double x = w * random.nextDouble(), y = random.nextDouble();
             g.setFill(Math.abs(x - sunX) < radiusSun * (1.2 - y) ? c[3] : c[5]);
             g.setGlobalAlpha(.12 + .33 * random.nextDouble());
@@ -304,10 +315,6 @@ final class Landscape extends Region {
                 pine(g, x, bank(x / width, h) + 2, height);
             }
             g.restore();
-        }
-        if (size == Size.POSTER) {
-            g.setFill(gradient(true, Color.TRANSPARENT, c[7]));
-            g.fillRect(0, h * .60, w, h * .40);
         }
     }
 

@@ -47,6 +47,8 @@ java -version
 
 ## Первая запись
 
+На [экране входа](docs/screenshots/p2-unlock.png) кнопка **Show** на время показывает мастер-пароль. **Hide** или **Esc** сразу скрывает его. При сворачивании или переключении на другое окно пароль тоже скрывается. Если система сообщает о включённом Caps Lock, при вводе появится [предупреждение](docs/screenshots/p2-caps.png).
+
 При первом входе на устройстве открывается [выбор темы](docs/screenshots/p1-theme.png). Выберите один из девяти вариантов и нажмите **Continue**. **Skip**, Escape или закрытие окна сохранят исходную тему. В обоих случаях откроется Dashboard. Повторно выбор темы автоматически не появится.
 
 Дальнейшая настройка доступна в **Settings**. Для последовательной настройки четырёх разделов нажмите **Guided setup**. Чтобы посмотреть подсказки о работе с записями, нажмите **Quick tour** внизу боковой панели.
@@ -99,7 +101,7 @@ java -version
 
 | Раздел | Возможности |
 | --- | --- |
-| [Appearance](docs/screenshots/personalize.png) | Темы Obsidian, Midnight, Graphite, Pearl, Emerald, Aurora, Dusk, Glacier и Solstice. Цвет темы или один из пяти акцентов, углы, текст 13–17 px, пейзаж, три плотности списка и анимации Glide, Fade или Off. В Glide переключатель Live scenery включает движение облаков, мерцание звёзд и блики на воде. |
+| [Appearance](docs/screenshots/personalize.png) | Темы Obsidian, Midnight, Graphite, Pearl, Emerald, Aurora, Dusk, Glacier и Solstice. Цвет темы или один из пяти акцентов, углы, текст 13–17 px, пейзаж, три плотности списка и анимации Glide, Fade или Off. В Glide переключатель Live scenery включает мягкую подсветку горизонта при входе и движение в предпросмотре оформления. |
 | [Workspace](docs/screenshots/preferences-workspace.png) | Значок профиля, домашняя страница Dashboard, All items, Secure notes или Favorites, сортировка, автоматическое открытие деталей, показ столбцов категории и даты, адреса в строках и числа в боковой панели. |
 | [Privacy](docs/screenshots/preferences-privacy.png) | Блокировка после 1–30 минут бездействия и по желанию при сворачивании, скрытие имени, время показа пароля и очистки буфера. |
 | [Generator](docs/screenshots/preferences-generator.png) | Начальная длина от 8 до 64 и хотя бы одна группа символов. В конкретном черновике можно выбрать другие значения. |
@@ -108,7 +110,7 @@ java -version
 
 **Ctrl+K** открывает [Command palette](docs/screenshots/p1-palette.png). Введите название команды, сочетание клавиш, категорию, заголовок записи или адрес сайта. Выберите результат стрелками в группах **Items** и **Actions** и нажмите Enter. Для строки логина **Ctrl+C** копирует пароль, **Ctrl+Shift+C** копирует логин. Если в поиске выделен текст, **Ctrl+C** копирует выделение. Поиск по записям показывает до 12 совпадений. Escape закрывает меню. **Ctrl+F** переводит фокус в поиск. В списке **Ctrl+N** создаёт запись текущего типа, **Ctrl+Shift+N** открывает новую заметку.
 
-[Экран входа](docs/screenshots/login.png) · [Dusk](docs/screenshots/dusk-workspace.png) · [Glacier](docs/screenshots/glacier.png) · [Solstice](docs/screenshots/solstice-workspace.png) · [Без пейзажа](docs/screenshots/simple-header.png)
+[Вход в тёмной теме](docs/screenshots/p2-unlock.png) · [Вход в Pearl](docs/screenshots/p2-pearl.png) · [Dusk](docs/screenshots/dusk-workspace.png) · [Glacier](docs/screenshots/glacier.png) · [Solstice](docs/screenshots/solstice-workspace.png) · [Без пейзажа](docs/screenshots/simple-header.png)
 
 ## Категории и заметки
 
@@ -131,6 +133,10 @@ java -version
 [Generator](docs/screenshots/p1-generator.png) · [Security center](docs/screenshots/p1-security.png) · [Генератор в редакторе](docs/screenshots/generator-dialog.png)
 
 ## Резервное копирование и восстановление
+
+Для уже созданного хранилища доступно [восстановление с экрана входа](docs/screenshots/p2-restore.png). Нажмите **Restore backup**, выберите файл и сверьте имя, дату изменения и размер. Введите имя и мастер-пароль **текущего** владельца и нажмите **Replace current vault**. Отмена доступна через **Cancel**. После успешной замены войдите с данными владельца **копии**. Восстановление не сбрасывает забытый мастер-пароль.
+
+Открытое хранилище позволяет создать и восстановить копию из бокового меню.
 
 1. После входа откройте **Backup & restore → Create backup** и выберите отдельный файл `.db`. Для резервной копии используйте папку, в которой вы храните копии документов. Приложение не позволяет заменить рабочую базу и свои файлы настроек.
 2. Для восстановления выберите **Choose backup to restore** и укажите копию, созданную приложением. Приложение проверит файл перед подтверждением.

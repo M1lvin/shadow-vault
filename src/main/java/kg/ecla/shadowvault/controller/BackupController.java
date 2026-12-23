@@ -91,9 +91,7 @@ final class BackupController implements AutoCloseable {
             selected = preview;
             working(false);
             restoreName.setText(preview.file().getFileName().toString());
-            String date = DateTimeFormatter.ofPattern("d MMM uuuu, HH:mm", Locale.ENGLISH)
-                    .withZone(ZoneId.systemDefault()).format(preview.modified());
-            restoreInfo.setText(String.format(Locale.ENGLISH, "Modified %s  ·  %,d bytes", date, preview.size()));
+            restoreInfo.setText(describe(preview));
             status("", false);
             showConfirmation(true);
             cancelRestore.requestFocus();
@@ -102,6 +100,12 @@ final class BackupController implements AutoCloseable {
             status("Cannot read a valid vault backup. Choose another file.", true);
             chooseRestore.requestFocus();
         });
+    }
+
+    static String describe(BackupDao.Preview preview) {
+        String date = DateTimeFormatter.ofPattern("d MMM uuuu, HH:mm", Locale.ENGLISH)
+                .withZone(ZoneId.systemDefault()).format(preview.modified());
+        return String.format(Locale.ENGLISH, "Modified %s  ·  %,d bytes", date, preview.size());
     }
 
     private Path choose(boolean saving) {

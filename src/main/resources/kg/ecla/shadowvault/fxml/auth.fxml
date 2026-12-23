@@ -9,16 +9,21 @@
                 <Label text="Shadow Vault" styleClass="wordmark"/>
             </HBox>
             <Region VBox.vgrow="ALWAYS"/>
-            <Label text="A place of your own." styleClass="poster-title" wrapText="true"/>
-            <Label text="Your logins and notes stay on this device." styleClass="poster-subtitle" wrapText="true"/>
+            <Label text="Private by design." styleClass="poster-title" wrapText="true"/>
+            <Label text="Your passwords and notes stay on this device." styleClass="poster-subtitle" wrapText="true"/>
         </VBox>
     </StackPane>
     <StackPane minWidth="488" prefWidth="548" maxWidth="548">
-        <VBox styleClass="auth-card" spacing="22" maxWidth="394" maxHeight="-Infinity">
+        <VBox styleClass="auth-card" spacing="18" maxWidth="394" maxHeight="-Infinity">
             <VBox spacing="6">
                 <StackPane fx:id="lockMark" styleClass="lock-mark" maxWidth="-Infinity"/>
                 <Label fx:id="heading" styleClass="heading"/>
-                <Label fx:id="subtitle" styleClass="muted"/>
+                <Label fx:id="subtitle" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+            </VBox>
+            <VBox fx:id="restorePreview" styleClass="restore-preview" spacing="5" visible="false" managed="false">
+                <Label fx:id="restoreName" styleClass="field-label" maxWidth="Infinity" textOverrun="CENTER_ELLIPSIS"/>
+                <Label fx:id="restoreInfo" styleClass="muted,caption"/>
+                <Label text="A copy of your current vault will be saved before replacement." styleClass="caption" wrapText="true" minHeight="-Infinity"/>
             </VBox>
             <VBox fx:id="form" spacing="16">
                 <VBox spacing="7">
@@ -32,11 +37,12 @@
                     <HBox alignment="CENTER_LEFT">
                         <Label text="Master password" styleClass="field-label"/>
                         <Region HBox.hgrow="ALWAYS"/>
-                        <Label fx:id="capsWarning" text="Caps Lock is on" styleClass="small,error" visible="false"/>
+                        <Label fx:id="capsWarning" text="Caps Lock is on" styleClass="small,caps-warning" visible="false"/>
                     </HBox>
                     <StackPane alignment="CENTER_LEFT">
                         <PasswordField fx:id="password" accessibleText="Master password"/>
                         <Label fx:id="passwordMark" mouseTransparent="true" styleClass="input-mark"/>
+                        <Button fx:id="showPassword" onAction="#togglePassword" styleClass="ghost" StackPane.alignment="CENTER_RIGHT"/>
                     </StackPane>
                 </VBox>
                 <VBox fx:id="confirmGroup" spacing="7">
@@ -50,7 +56,11 @@
                 <Button fx:id="submit" onAction="#submit" defaultButton="true" maxWidth="Infinity" styleClass="primary,auth-button"/>
             </VBox>
             <Label fx:id="message" styleClass="error" wrapText="true" minHeight="-Infinity"/>
-            <Label fx:id="hint" styleClass="muted,small" wrapText="true"/>
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <Label fx:id="hint" styleClass="muted,small" wrapText="true" minHeight="-Infinity"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="restoreBackup" text="Restore backup" onAction="#restore" styleClass="link-button,caption" minWidth="-Infinity"/>
+            </HBox>
         </VBox>
     </StackPane>
 </HBox>

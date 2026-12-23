@@ -2,6 +2,7 @@ package kg.ecla.shadowvault.controller;
 
 import java.io.IOException;
 import java.net.URI;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.Objects;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -26,6 +27,7 @@ public final class Navigator implements AutoCloseable {
 
     private final Supplier<PasswordClipboard> clipboard;
     private final Browser browser;
+    private final BooleanSupplier capsLock;
     private final AppContext context;
     private final Stage stage;
     private final BackupController.FilePicker backupPicker;
@@ -37,11 +39,13 @@ public final class Navigator implements AutoCloseable {
     }
 
     Navigator(AppContext context, Stage stage, BackupController.FilePicker backupPicker) {
-        this(context, stage, backupPicker, PasswordClipboard::system, site -> java.awt.Desktop.getDesktop().browse(site));
+        this(context, stage, backupPicker, PasswordClipboard::system, site -> java.awt.Desktop.getDesktop().browse(site),
+                () -> javafx.application.Platform.isKeyLocked(javafx.scene.input.KeyCode.CAPS).orElse(false));
     }
 
     Navigator(AppContext context, Stage stage, BackupController.FilePicker backupPicker,
-              Supplier<PasswordClipboard> clipboard, Browser browser) {
+              Supplier<PasswordClipboard> clipboard, Browser browser, BooleanSupplier capsLock) {
+        this.capsLock = capsLock;
         this.clipboard = clipboard;
         this.browser = browser;
         this.context = context;
@@ -81,13 +85,18 @@ public final class Navigator implements AutoCloseable {
     }
 
     void auth(AuthService.Status status, String newOwner) {
-        dispose.run();
-        context.auth.logout();
-        var form = new AuthController(context, this, status, newOwner);
-        dispose = form::close;
-        show("auth", form);
+        auth(status, newOwner, false);
     }
 
+    private void auth(AuthService.Status status, String newOwner, boolean restored) {
+        dispose.run();
+        context.auth.logout();
+        var form = new AuthController(context, this, status, newOwner, capsLock);
+        dispose = form::close;
+        if (show("auth", form) && restored) form.success("Backup restored. Sign in as the backup owner.");
+    }
+
+    ReadOnlyBooleanProperty focused() { return stage.focusedProperty(); }
     ReadOnlyBooleanProperty minimized() { return stage.iconifiedProperty(); }
 
     Stage setupWindow(PreferencesController controller) {
@@ -131,7 +140,7 @@ public final class Navigator implements AutoCloseable {
 
     void restored(AuthService.Status status) {
         context.sidebarPins.clear();
-        auth(status, "");
+        auth(status, "", true);
     }
 
     void recoveryRequired(BackupDao.RecoveryRequired error) {
@@ -145,7 +154,7 @@ public final class Navigator implements AutoCloseable {
         scene.setRoot(panel);
     }
 
-    private void show(String name, Object controller) {
+    private boolean show(String name, Object controller) {
         try {
             Parent root = load(name, controller);
             var preferences = context.preferences.current();
@@ -161,9 +170,11 @@ public final class Navigator implements AutoCloseable {
                 case SOLSTICE -> "#F8F3ED";
             }));
             scene.setRoot(root);
-            Appearance.enter(root, preferences.motion(), 0, 0);
+            Appearance.enter(root, preferences.motion(), 0, name.equals("vault") ? 8 : 0);
+            return true;
         } catch (IOException | RuntimeException e) {
             fatal(e);
+            return false;
         }
     }
 

@@ -114,9 +114,8 @@
 .brand-inner { -fx-fill: -sv-side; }
 .auth-bg { -fx-background-color: -sv-panel; }
 .poster-copy { -fx-padding: 48 42 58 44; }
-.poster-copy .label { -fx-text-fill: white; }
-.poster-copy .brand-inner { -fx-fill: #12223B; }
-.poster-copy .brand-light { -fx-fill: white; }
+#poster { -fx-background-color: -sv-side; }
+.poster-copy .poster-subtitle { -fx-text-fill: -sv-muted; }
 .poster-title { -fx-font-weight: bold; -fx-font-size: 28px; }
 .poster-subtitle { -fx-font-size: 16px; }
 .wordmark { -fx-font-weight: bold; -fx-font-size: 20px; }
@@ -133,6 +132,13 @@
 .input-mark .icon { -fx-stroke: -sv-muted; }
 .auth-card #hint .icon { -fx-stroke: -sv-accent; }
 .auth-card #hint { -fx-graphic-text-gap: 9; }
+.auth-card #password { -fx-padding: 8 103 8 44; }
+.auth-card #showPassword { -fx-font-size: 12px; -fx-graphic-text-gap: 6; -fx-translate-x: -8; }
+.auth-card .button.ghost .icon, .auth-card .link-button .icon { -fx-stroke: -sv-accent; }
+.auth-card .caps-warning { -fx-text-fill: -sv-warning; -fx-graphic-text-gap: 6; }
+.auth-card .caps-warning .icon { -fx-stroke: -sv-warning; -fx-scale-x: .8; -fx-scale-y: .8; }
+.auth-card .restore-preview { -fx-background-color: -sv-raised; -fx-background-radius: 8; -fx-padding: 12 16; }
+.auth-card .danger .icon { -fx-stroke: -sv-danger; }
 .button, .combo-box, .text-input {
     -fx-background-insets: 0;
     -fx-background-radius: 8;
@@ -798,7 +804,6 @@
 .dashboard .recent-row .field-label, .dashboard .favorite-tile .field-label { -fx-font-weight: 600; }
 
 .dashboard .ring-track, .dashboard .ring-fill { -fx-stroke-width: 5; }
-.auth-bg .brand-gem { -fx-fill: white; }
 .lock-mark { -fx-min-width: 48; -fx-min-height: 48; -fx-background-color: -sv-selected; -fx-background-radius: 12; }
 .lock-mark .icon { -fx-stroke: -sv-accent; -fx-scale-x: 1.35; -fx-scale-y: 1.35; }
 .root .button.theme-tile { -fx-padding: 4; }

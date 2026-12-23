@@ -67,7 +67,7 @@ public final class AuthService {
     public Login login(String input, char[] password) throws SQLException {
         long started = generation;
         try {
-            if (active != null) throw new IllegalStateException("Already unlocked.");
+            requireLocked();
             String name = username(input);
             if (password.length == 0 || password.length > 1024) {
                 throw new ValidationException("password", "Enter your master password (up to 1,024 characters).");
@@ -108,6 +108,10 @@ public final class AuthService {
         }
         users.attempts(c, 0, 0);
         return new Attempt(owner, 0);
+    }
+
+    void requireLocked() {
+        if (active != null) throw new IllegalStateException("Already unlocked.");
     }
 
     public boolean isCurrent(Session session) {

@@ -39,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class FxScenarioIT {
     @TempDir Path temp;
     private Stage stage;
+    private final AtomicBoolean capsLock = new AtomicBoolean();
     private AppContext context;
     private Navigator navigator;
     private DemoClipboard demoClipboard;
@@ -99,7 +100,7 @@ class FxScenarioIT {
             stage = new Stage();
             navigator = new Navigator(context, stage, picker,
                     () -> demoClipboard == null ? PasswordClipboard.system() : PasswordClipboard.timed(demoClipboard),
-                    openedSite::set);
+                    openedSite::set, capsLock::get);
             navigator.start();
             return null;
         });
@@ -223,6 +224,117 @@ class FxScenarioIT {
             ((ComboBox<Category>) node(control)).setValue(value);
             return null;
         });
+    }
+
+    private void prepareSignIn() throws Exception {
+        var directory = Files.createDirectories(temp.resolve("vault"));
+        var demo = new AppContext(directory.resolve("vault.db"), Clock.systemDefaultZone());
+        try (demo) {
+            demo.initialize();
+            demo.auth.register("Demo", "temporary test phrase".toCharArray(), "temporary test phrase".toCharArray());
+            demo.preferences.save(Preferences.DEFAULT);
+        }
+        assertTrue(demo.awaitClosed(10));
+    }
+
+    private boolean renderedPassword(boolean visible) {
+        var field = (PasswordField) node("password");
+        String expected = visible ? field.getText() : "\u25cf".repeat(field.getLength());
+        return !expected.isEmpty() && field.lookupAll(".text").stream()
+                .anyMatch(n -> n instanceof javafx.scene.text.Text text && expected.equals(text.getText()));
+    }
+
+    private void checkUnlockLayout(String screenshot) throws Exception {
+        snapshot(screenshot);
+        fx(() -> {
+            for (String id : java.util.List.of("heading", "subtitle", "showPassword", "submit", "restoreBackup")) {
+                var control = (Labeled) node(id);
+                var bounds = control.localToScene(control.getBoundsInLocal());
+                assertTrue(bounds.getMinY() >= 0 && bounds.getMaxY() <= stage.getScene().getHeight(), id);
+                assertTrue(bounds.getMaxX() <= stage.getScene().getWidth(), id);
+                assertFalse(control.isTextTruncated(), id);
+            }
+            return null;
+        });
+    }
+
+    private void checkUnlockMotion(int expectedMillis) throws Exception {
+        var duration = new CompletableFuture<Double>();
+        fx(() -> {
+            stage.getScene().rootProperty().addListener((_, _, next) -> Platform.runLater(() -> {
+                var entrance = (javafx.animation.Animation) next.getProperties().get("entrance");
+                duration.complete(entrance == null ? 0.0 : entrance.getTotalDuration().toMillis());
+            }));
+            return null;
+        });
+        signIn();
+        assertEquals(expectedMillis, duration.get(10, TimeUnit.SECONDS), .01);
+    }
+
+    @Test void unlockContoursAndPasswordVisibility() throws Exception {
+        prepareSignIn();
+        open();
+        checkUnlockLayout("p2-unlock");
+        fx(() -> {
+            stage.setWidth(1024);
+            stage.setHeight(700);
+            stage.requestFocus();
+            node("password").requestFocus();
+            return null;
+        });
+        until("password focus", () -> node("password").isFocused());
+        capsLock.set(true);
+        fx(() -> {
+            node("password").fireEvent(new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.CAPS,
+                    false, false, false, false));
+            assertTrue(node("capsWarning").isVisible());
+            return null;
+        });
+        checkUnlockLayout("p2-caps");
+        capsLock.set(false);
+        fx(() -> {
+            node("username").requestFocus();
+            assertFalse(node("capsWarning").isVisible());
+            return null;
+        });
+        type("password", "sample input");
+        assertTrue(fx(() -> renderedPassword(false)), "masked initially");
+        press("showPassword");
+        assertTrue(fx(() -> renderedPassword(true)), "show renders the existing value");
+        key("password", KeyCode.ESCAPE);
+        assertTrue(fx(() -> renderedPassword(false)), "escape hides the existing value");
+        press("showPassword");
+        type("password", "sample edit");
+        press("showPassword");
+        assertTrue(fx(() -> renderedPassword(false)), "hide after editing");
+        press("showPassword");
+        fx(() -> {
+            stage.setIconified(true);
+            assertTrue(renderedPassword(false), "minimize hides immediately");
+            stage.setIconified(false);
+            return null;
+        });
+        checkUnlockMotion(215);
+    }
+
+    @Test void pearlUnlockWithMotionOff() throws Exception {
+        prepareSignIn();
+        Files.writeString(temp.resolve("vault/.preferences-v1"),
+                "\ntheme=PEARL\ntextSize=17\nmotion=OFF\nrevealSeconds=5\n", java.nio.file.StandardOpenOption.APPEND);
+        open();
+        fx(() -> {
+            stage.setWidth(1024);
+            stage.setHeight(700);
+            assertFalse(stage.getScene().getRoot().getProperties().containsKey("entrance"));
+            assertFalse(node("form").getProperties().containsKey("entrance"));
+            return null;
+        });
+        checkUnlockLayout("p2-pearl");
+        type("password", "sample input");
+        press("showPassword");
+        assertTrue(fx(() -> renderedPassword(true)));
+        until("timer masks password with motion off", () -> renderedPassword(false));
+        checkUnlockMotion(0);
     }
 
     @Test void actualScreensAndReopen() throws Exception {
@@ -1293,6 +1405,80 @@ class FxScenarioIT {
         until("tour reopened", () -> node("tourStep") != null);
         key("tourNext", KeyCode.ESCAPE);
         until("tour skipped", () -> node("tourStep") == null && !node("add").isDisabled());
+    }
+
+    @Test void restoreFromUnlock() throws Exception {
+        prepareSignIn();
+        Path backup = temp.resolve("shadow-vault-backup.db");
+        var other = new AppContext(temp.resolve("other/vault.db"), Clock.systemDefaultZone());
+        try (other) {
+            other.initialize();
+            other.auth.register("Other", "another test phrase".toCharArray(), "another test phrase".toCharArray());
+            var session = other.auth.login("Other", "another test phrase".toCharArray()).session();
+            other.vault.create(session, new kg.ecla.shadowvault.model.NoteData("Restored note", Category.NONE, "Demo"));
+            other.backup.create(session, backup);
+            assertThrows(IllegalStateException.class, () -> other.backup.inspectAtSignIn(backup));
+        }
+        assertTrue(other.awaitClosed(10));
+        var choice = new java.util.concurrent.atomic.AtomicReference<Path>();
+        open((_, saving) -> {
+            assertFalse(saving);
+            return choice.get();
+        });
+        fx(() -> { stage.setWidth(1024); stage.setHeight(700); return null; });
+        press("restoreBackup");
+        assertFalse(fx(() -> node("restorePreview").isVisible()));
+        choice.set(Files.writeString(temp.resolve("bad.db"), "Invalid fixture"));
+        press("restoreBackup");
+        until("invalid backup rejected", () -> label("message").startsWith("Cannot read"));
+        choice.set(backup);
+        press("restoreBackup");
+        until("confirm file", () -> node("restorePreview").isVisible());
+        assertEquals(backup.getFileName().toString(), fx(() -> label("restoreName")));
+        assertTrue(fx(() -> label("restoreInfo").contains("bytes") && !((Button) node("submit")).isDefaultButton()));
+        checkUnlockLayout("p2-restore");
+        key("restoreBackup", KeyCode.ESCAPE);
+        assertFalse(fx(() -> node("restorePreview").isVisible()));
+        press("restoreBackup");
+        until("select again", () -> node("restorePreview").isVisible());
+        type("username", "Other");
+        type("password", "another test phrase");
+        key("password", KeyCode.ENTER);
+        assertFalse(fx(() -> node("submit").isDisabled()), "Enter must not start replacement");
+        press("submit");
+        until("current owner required", () -> label("message").equals("Invalid username or password"));
+        assertTrue(fx(() -> node("restorePreview").isVisible() && node("table") == null));
+        Path original = Files.copy(backup, temp.resolve("original.db"));
+        Files.writeString(backup, "Changed after inspection");
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        press("submit");
+        until("changed file rejected", () -> node("message") != null && label("message").startsWith("Restore failed"));
+        signIn();
+        waitForItems(0);
+        press("logout");
+        until("locked again", () -> node("restoreBackup") != null);
+        Files.copy(original, backup, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        press("restoreBackup");
+        until("ready to replace", () -> node("restorePreview").isVisible());
+        type("username", "Demo");
+        type("password", "temporary test phrase");
+        press("submit");
+        until("returned to sign-in", () -> node("restorePreview") != null && !node("restorePreview").isVisible()
+                && ((TextField) node("username")).getLength() == 0 && node("table") == null
+                && label("message").startsWith("Backup restored"));
+        try (var files = Files.list(temp.resolve("vault"))) {
+            assertEquals(1, files.filter(file -> file.getFileName().toString().startsWith("before-restore-")).count());
+        }
+        type("username", "Other");
+        type("password", "another test phrase");
+        press("submit");
+        waitForItems(1);
+        fx(() -> { table().getSelectionModel().selectFirst(); return null; });
+        until("view selected note", () -> node("view").isVisible() && !node("view").isDisabled());
+        press("view");
+        waitForNote("Restored note");
+        assertTrue(fx(() -> "Demo".equals(label("note"))));
     }
 
     @Test void backupRestoreConfirmsAndReturnsToSignIn() throws Exception {
