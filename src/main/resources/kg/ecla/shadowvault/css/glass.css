@@ -1,0 +1,225 @@
+/* Black Glass. Depth belongs to navigation, controls and sheets. Records share a quiet canvas. */
+.root.glass {
+    -rim: linear-gradient(to bottom, rgba(255,255,255,.20), rgba(255,255,255,.065) 55%, rgba(255,255,255,.10));
+    -control: linear-gradient(to bottom, #36373B, #2C2D30);
+    -sheet: linear-gradient(to bottom, #252629, #1B1C1F);
+    -group: #202124;
+    -separator: rgba(255,255,255,.10);
+    -action: -sv-accent;
+    -action-ink: -sv-ink;
+}
+.root.glass.system-accent { -action: -sv-action-blue; -action-ink: -sv-action-ink; }
+.glass #glassBackdrop {
+    -fx-background-color: radial-gradient(center 1% 2%, radius 55%, #1E2734, #12151A 49%, #101113);
+}
+.glass .text { -fx-font-smoothing-type: gray; }
+.glass .brand-gem { -fx-fill: -sv-text; }
+.glass .button, .glass .text-input, .glass .combo-box { -fx-background-radius: 10; -fx-border-radius: 10; }
+.glass .button.primary {
+    -fx-background-color: linear-gradient(to bottom, derive(-action, 5%), -action);
+    -fx-text-fill: -action-ink; -fx-border-color: rgba(255,255,255,.15);
+}
+.glass .button.primary .icon { -fx-stroke: -action-ink; }
+.glass .button.primary:hover { -fx-background-color: derive(-action, 9%); }
+.glass .button.primary:pressed { -fx-background-color: derive(-action, -7%); }
+.glass .button.primary:disabled { -fx-background-color: -sv-raised; -fx-text-fill: -sv-muted; -fx-border-color: -sv-line; }
+.glass .button.primary:disabled .icon { -fx-stroke: -sv-muted; }
+.glass .touring .button.primary:disabled { -fx-background-color: -action; -fx-text-fill: -action-ink; }
+.glass .touring .button.primary:disabled .icon { -fx-stroke: -action-ink; }
+.glass .text-input { -fx-background-color: #131416; -fx-border-color: #434449; }
+.glass .text-input:hover { -fx-border-color: #707175; }
+.glass .button.link-button { -fx-font-weight: normal; }
+.glass .button.option-circle { -fx-border-radius: 24; -fx-background-radius: 24; }
+
+/* A single centered unlock sheet. Keep the live controls at their native size. */
+.root.glass.auth-bg { -fx-background-color: #090A0C; }
+.glass .auth-card {
+    -fx-background-color: linear-gradient(to bottom right, rgba(42,44,49,.97), rgba(24,25,28,.96) 52%, rgba(30,31,35,.95));
+    -fx-border-color: -rim; -fx-background-insets: -25 -30; -fx-border-insets: -25 -30;
+    -fx-background-radius: 28; -fx-border-radius: 28;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,.52), 48, .06, 0, 16);
+    -fx-spacing: 18;
+}
+.glass .auth-heading { -fx-alignment: center; -fx-spacing: 5; }
+.glass .auth-heading .label { -fx-text-alignment: center; }
+.glass .auth-heading .heading { -fx-font-size: 25px; }
+.glass .auth-heading .muted { -fx-font-size: 14px; }
+.glass .auth-heading .lock-mark { -fx-background-color: transparent; -fx-padding: 0 0 6 0; }
+.glass .auth-card .field-label { -fx-font-size: 13px; }
+.glass .auth-card .text-input { -fx-pref-height: 44; -fx-background-color: #121315; }
+.glass .auth-card #form { -fx-spacing: 13; }
+.glass .auth-card .auth-button { -fx-pref-height: 42; -fx-min-height: 42; -fx-background-radius: 12; -fx-border-radius: 12; }
+.glass .auth-card #hint .icon, .glass .auth-card #showPassword .icon { -fx-stroke: -sv-muted; }
+.glass .auth-card #showPassword { -fx-text-fill: -sv-text; }
+
+/* The sidebar floats over the document. A collapsed rail retains the same buttons. */
+.glass #workspace { -fx-padding: 9 0 9 9; }
+.glass:short #workspace { -fx-padding: 5 0 5 5; }
+.glass .sidebar {
+    -fx-background-color: linear-gradient(to bottom, rgba(55,58,64,.62), rgba(33,34,38,.89) 45%, rgba(35,36,40,.91));
+    -fx-border-color: -rim; -fx-border-width: 1; -fx-background-radius: 21; -fx-border-radius: 21;
+    -fx-padding: 9 10 10 10;
+}
+.glass .sidebar .brand { -fx-min-height: 43; -fx-padding: 0 0 4 4; }
+.glass .sidebar .brand .brand-gem { -fx-scale-x: .77; -fx-scale-y: .77; }
+.glass .sidebar .button.nav { -fx-padding: 0 10; -fx-font-size: 14px; }
+.glass .sidebar .button.nav:hover { -fx-background-color: rgba(255,255,255,.07); }
+.glass .sidebar .button.nav.active {
+    -fx-background-color: rgba(255,255,255,.115); -fx-border-color: transparent;
+    -fx-text-fill: -sv-text; -fx-font-weight: 600;
+}
+.glass .sidebar .button.nav.active .label { -fx-text-fill: -sv-text; }
+.glass .sidebar .button.nav .icon { -fx-stroke: #D0D2D9; }
+.glass .sidebar .nav .category-mark .icon { -fx-stroke: -sv-mark; }
+.glass .sidebar .button.nav.active .icon { -fx-stroke: -sv-accent; }
+.glass .sidebar #selectionRail { -fx-opacity: 0; }
+.glass .sidebar #quickTour { -fx-graphic-text-gap: 7; -fx-padding: 0 3 0 9; }
+.glass .sidebar #openActions { -fx-min-width: 50; -fx-background-color: #37383C; -fx-padding: 0 5; }
+.glass .sidebar .section-label { -fx-padding: 10 8 3 8; -fx-font-size: 12px; }
+.glass .sidebar .account { -fx-border-color: -separator transparent transparent transparent; }
+.glass .sidebar .account .avatar { -fx-background-color: linear-gradient(to bottom, #676D77, #444750); -fx-text-fill: white; }
+.glass .sidebar #shelves:tiles { -fx-padding: 5 0; }
+.glass #shelves:tiles .button.nav {
+    -fx-min-height: 65; -fx-pref-height: 65; -fx-padding: 0 7;
+    -fx-background-radius: 14; -fx-border-radius: 14; -fx-border-width: 1;
+    -fx-background-color: rgba(255,255,255,.074); -fx-border-color: transparent;
+}
+.glass:short #shelves:tiles .button.nav { -fx-min-height: 59; -fx-pref-height: 59; }
+.glass #shelves:tiles .button.nav:hover { -fx-background-color: rgba(255,255,255,.13); }
+.glass #shelves:tiles #all { -tint: #318BFA; -tile: -sv-action-blue; }
+.glass #shelves:tiles #showStars { -tint: #FFB126; -tile: -sv-folder-gold; }
+.glass #shelves:tiles #notes { -tint: #AD80FE; -tile: -sv-folder-purple; }
+.glass #shelves:tiles #manage { -tint: #24BDA9; -tile: -sv-folder-teal; }
+.glass #shelves:tiles .nav .shelf-symbol {
+    -fx-background-color: -tint; -fx-background-radius: 20;
+    -fx-min-width: 24; -fx-min-height: 24; -fx-pref-width: 24; -fx-pref-height: 24;
+}
+.glass #shelves:tiles .nav .shelf-symbol .icon { -fx-stroke: white; -fx-scale-x: .79; -fx-scale-y: .79; -fx-stroke-width: 2; }
+.glass #shelves:tiles .button.nav.active { -fx-background-color: -tile; }
+.glass #shelves:tiles .nav.active .shelf-symbol { -fx-background-color: white; }
+.glass #shelves:tiles .nav.active .shelf-symbol .icon { -fx-stroke: -tile; }
+.glass #shelves:tiles .shelf-title { -fx-font-size: 12px; -fx-font-weight: 600; }
+.glass #shelves:tiles .nav-count { -fx-font-size: 14px; -fx-font-weight: bold; }
+.glass #shelves:tiles .nav.active .label { -fx-text-fill: -sv-action-ink; }
+.glass .resize-grip { -fx-background-color: transparent; }
+.glass #detailGrip { -fx-background-color: -separator; -fx-background-insets: 0 4 0 3; }
+.glass .resize-grip:hover, .glass .resize-grip:pressed, .glass .resize-grip:focused,
+.glass #detailGrip:hover, .glass #detailGrip:pressed, .glass #detailGrip:focused {
+    -fx-background-color: -sv-accent; -fx-background-insets: 0 3;
+}
+
+/* Compact toolbar, a single list and an inspector with inset groups. */
+.glass .workspace-bar, .glass .dashboard .workspace-bar { -fx-border-width: 0; -fx-padding: 8 20 12 14; -fx-spacing: 9; }
+.glass .workspace-bar .heading { -fx-font-size: 21px; -fx-padding: 0 6 0 0; }
+.glass .workspace-bar .search, .glass .workspace-bar .button {
+    -fx-background-radius: 21; -fx-border-radius: 21; -fx-min-height: 37; -fx-pref-height: 37;
+}
+.glass .workspace-bar .search { -fx-background-color: #252629; -fx-border-color: -rim; }
+.glass .workspace-bar .keycap { -fx-background-color: transparent; -fx-border-color: transparent; }
+.glass .workspace-bar .button.ghost { -fx-background-color: -control; -fx-border-color: -rim; -fx-padding: 0 14; -fx-text-fill: -sv-text; }
+.glass .workspace-bar .button.ghost:hover { -fx-background-color: #414347; }
+.glass .workspace-bar .button.ghost .icon { -fx-stroke: -sv-text; }
+.glass .vault-list { -fx-spacing: 2; }
+.glass #masthead { -fx-padding: 0 12; }
+.glass #headerRow .combo-box { -fx-background-color: -group; -fx-border-color: transparent; -fx-pref-height: 33; -fx-min-height: 33; }
+.glass #headerRow .combo-box:hover { -fx-background-color: -sv-hover; }
+.glass #tablePanel { -fx-padding: 0 7; }
+.glass #table:simple .table-row-cell:filled { -fx-background-radius: 11; -fx-border-radius: 11; }
+.glass #table:simple .table-row-cell:filled:selected { -fx-background-color: #33353B; }
+.glass #table:simple .table-row-cell:filled:selected .field-label { -fx-text-fill: white; }
+.glass #table:focused { -fx-border-color: transparent; }
+.glass #inspector .details { -fx-padding: 3 20 8 17; -fx-spacing: 5; }
+.glass .details #detailToolbar { -fx-spacing: 6; }
+.glass .details #detailsHeading { -fx-text-fill: -sv-muted; -fx-font-size: 13px; -fx-font-weight: normal; }
+.glass .details #edit, .glass .details #itemMore {
+    -fx-background-color: -control; -fx-border-color: -rim; -fx-padding: 0 12;
+    -fx-min-height: 33; -fx-pref-height: 33; -fx-font-size: 13px; -fx-background-radius: 17; -fx-border-radius: 17;
+}
+.glass .details #edit:hover, .glass .details #itemMore:hover { -fx-background-color: #45474D; }
+.glass .details .details-body { -fx-padding: 0 5; }
+.glass .details .identity { -fx-padding: 9 0 10 0; }
+.glass .details #recordTitle { -fx-alignment: center; -fx-spacing: 8; }
+.glass .details #title { -fx-font-size: 21px; -fx-text-alignment: center; }
+.glass .details #detailBadge { -fx-min-height: 61; -fx-min-width: 61; -fx-background-radius: 16; }
+.glass .details #detailBadge .icon { -fx-scale-x: 1.7; -fx-scale-y: 1.7; }
+.glass .details #credentials, .glass .details .record-note {
+    -fx-background-color: -group; -fx-background-radius: 14; -fx-padding: 4 15; -fx-spacing: 0;
+}
+.glass .details .record-note { -fx-padding: 13 15; -fx-spacing: 7; }
+.glass .details .detail-field { -fx-padding: 6 0 11 0; -fx-spacing: 1; -fx-border-color: transparent transparent -separator transparent; }
+.glass .details .last-field { -fx-border-color: transparent; }
+.glass #credentials:inline .detail-field { -fx-padding: 10 0; }
+.glass #credentials:inline .detail-field > .label { -fx-padding: 0; }
+.glass #credentials:inline .detail-field > HBox { -fx-spacing: 5; }
+.glass #credentials:inline .detail-field > HBox > Region { -fx-max-width: 0; }
+.glass .details .detail-field .icon { -fx-scale-x: .89; -fx-scale-y: .89; }
+.glass .details .detail-field .button.link-button { -fx-font-weight: normal; }
+
+/* Dashboard */
+.root.glass .dashboard, .root.glass:short .dashboard { -fx-padding: 0 25 18 18; -fx-spacing: 18; }
+.glass .dashboard .workspace-bar { -fx-padding: 8 0 4 0; }
+.glass .dashboard .dashboard-title { -fx-padding: 5 0 6 0; }
+.glass .dashboard #welcome { -fx-font-size: 25px; }
+.glass .dashboard .dashboard-side.divided { -fx-padding: 0; }
+.glass .dashboard .dashboard-side .dash-panel, .root.glass:short .dashboard .dashboard-side .dash-panel {
+    -fx-background-color: -group; -fx-background-radius: 16; -fx-border-color: transparent; -fx-border-width: 0; -fx-padding: 17;
+}
+.glass .dashboard .button.favorite-tile, .glass .dashboard .button.dash-hint, .glass #recentRows {
+    -fx-background-color: -group; -fx-border-color: transparent; -fx-border-radius: 14; -fx-background-radius: 14;
+}
+.glass .dashboard .button.favorite-tile { -fx-pref-height: 72; -fx-padding: 0 14; }
+.glass .dashboard .favorite-tile .item-mark { -fx-min-height: 41; -fx-min-width: 41; -fx-background-radius: 11; }
+.glass .dashboard .button.favorite-tile:hover, .glass .dashboard .button.dash-hint:hover { -fx-background-color: #303237; }
+.glass .dashboard #metrics { -fx-background-color: #252629; -fx-background-radius: 19; -fx-padding: 3; -fx-spacing: 1; }
+.glass .dashboard .button.metric, .root.glass:short .dashboard .button.metric { -fx-background-radius: 16; -fx-border-radius: 16; }
+.glass .dashboard .button.metric:hover { -fx-background-color: #3B3D43; }
+.glass #recentRows { -fx-padding: 4 10; }
+.glass .dashboard .button.recent-row { -fx-pref-height: 66; -fx-border-color: transparent transparent -separator transparent; }
+.glass .dashboard .button.recent-row:hover { -fx-background-color: #2C2E33; -fx-background-radius: 10; }
+.glass .dashboard .button.recent-row .item-mark { -fx-min-height: 36; -fx-min-width: 36; -fx-max-height: 36; -fx-max-width: 36; }
+.glass .dashboard .first-login { -fx-padding: 18 0 26 0; }
+.glass .dashboard .first-login .button { -fx-background-radius: 22; -fx-border-radius: 22; }
+.glass .first-login .crystal-mark { -fx-background-color: -control; -fx-background-radius: 32; }
+.glass #backupDate:missing { -fx-background-color: transparent; -fx-padding: 3 0; }
+.glass .dashboard .ring-track, .glass .dashboard .ring-fill { -fx-stroke-width: 7; }
+.glass .dashboard .audit-ring { -fx-background-color: transparent; }
+.root.glass:short .dashboard { -fx-spacing: 11; }
+.root.glass:short .dashboard .dash-panel { -fx-spacing: 7; }
+.root.glass:short .dashboard #welcome { -fx-font-size: 20px; }
+
+/* Tools and transient layers */
+.glass .content-area { -fx-padding: 15 22 6 17; }
+.glass .content-area .details, .glass .content-area .count-tile, .glass .content-area .panel {
+    -fx-background-color: -group; -fx-border-color: transparent; -fx-border-radius: 15; -fx-background-radius: 15;
+}
+.glass .content-area .table-view .column-header-background { -fx-background-radius: 15 15 0 0; }
+.glass .content-area .table-view:focused { -fx-border-color: transparent; }
+.glass .dialog-card, .glass .tour-card.dialog-card {
+    -fx-background-color: -sheet; -fx-border-color: -rim; -fx-background-radius: 22; -fx-border-radius: 22;
+}
+.root.glass.preferences { -fx-background-color: -sheet; -fx-background-radius: 0; -fx-border-width: 0; }
+.glass .tab-track { -fx-background-color: #131416; -fx-background-radius: 13; }
+.glass .button.pref-tab.chosen { -fx-background-color: #414247; -fx-border-color: -rim; -fx-text-fill: white; }
+.glass .button.theme-tile { -fx-background-color: #292A2D; -fx-border-color: transparent; }
+.glass .button.theme-tile.chosen { -fx-background-color: #333C49; -fx-border-color: -sv-accent; }
+.glass .button.theme-tile:hover { -fx-border-color: -sv-muted; }
+.glass .toast { -fx-background-color: #282A2F; -fx-border-color: -rim; }
+.glass .text-input:invalid { -fx-border-color: -sv-danger; }
+.root.glass .button:focus-visible, .root.glass .text-input:focused, .root.glass #headerRow .combo-box:focused,
+.root.glass .dashboard .button:focus-visible, .root.glass #shelves:tiles .button.nav:focus-visible,
+.root.glass .content-area .table-view:focus-visible, .root.glass #table:focus-visible {
+    -fx-border-color: -sv-accent; -fx-border-width: 2;
+}
+.root.glass .button.primary:focus-visible { -fx-border-insets: -3; }
+
+/* Reduced rounding */
+.glass.square .auth-card, .glass.square .auth-card .button, .glass.square .dialog-card, .glass.square .tour-card.dialog-card,
+.glass.square .sidebar, .glass.square #shelves:tiles .button.nav, .glass.square .button,
+.glass.square .workspace-bar .search, .glass.square .workspace-bar .button, .glass.square .combo-box,
+.glass.square .text-input, .glass.square .tab-track, .glass.square .toast, .glass.square .content-area .details,
+.glass.square .content-area .panel, .glass.square .content-area .count-tile, .glass.square #table:simple .table-row-cell:filled,
+.glass.square #credentials, .glass.square .details .record-note, .glass.square .details #edit, .glass.square .details #itemMore,
+.glass.square #metrics, .glass.square #recentRows, .glass.square .dashboard .button, .glass.square .dashboard .first-login .button,
+.root.glass.square .dashboard .button.metric, .root.glass.square .dashboard .dashboard-side .dash-panel {
+    -fx-background-radius: 4; -fx-border-radius: 4;
+}

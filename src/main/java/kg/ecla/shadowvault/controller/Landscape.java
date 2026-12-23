@@ -14,7 +14,7 @@ import javafx.scene.paint.*;
 import javafx.scene.shape.Rectangle;
 import kg.ecla.shadowvault.model.Preferences.Theme;
 
-/** A seeded skyline. The same drawing scales from theme swatches to the sign-in panel. */
+/** Theme artwork shared by the picker, guided setup and sign-in panel. */
 final class Landscape extends Region {
     enum Size { POSTER, BANNER, SWATCH }
 
@@ -69,13 +69,24 @@ final class Landscape extends Region {
         for (var parent = getParent(); parent != null; parent = parent.getParent()) {
             if (!parent.isVisible()) return;
         }
-        double w = canvas.getWidth(), h = canvas.getHeight();
+        double w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
         if (sky.getWidth() != w) sky.setWidth(w);
         if (sky.getHeight() != h) sky.setHeight(h);
         double time = System.nanoTime() / 1e9;
         var g = sky.getGraphicsContext2D();
         g.clearRect(0, 0, w, h);
+        if (theme == Theme.GLASS) {
+            // Only the reflected light moves. The glass contours are cached on the lower canvas.
+            double r = Math.min(w, h) * .32;
+            double x = w * (.77 + .12 * Math.sin(time * .42));
+            double y = h * (.48 + .27 * Math.cos(time * .42));
+            g.setGlobalAlpha(.075 + .03 * Math.cos(time * .75));
+            g.setFill(new RadialGradient(0, 0, .5, .5, .5, true, CycleMethod.NO_CYCLE,
+                    new Stop(0, accent), new Stop(1, Color.TRANSPARENT)));
+            g.fillOval(x - r, y - r, 2 * r, 2 * r);
+            return;
+        }
         if (size == Size.POSTER) {
             // The contour drawing stays cached. Only the small halo changes opacity.
             double r = Math.min(w, h) * .14;
@@ -125,6 +136,7 @@ final class Landscape extends Region {
         if (theme == value && soft == rounded) return;
         lastWidth = 0;
         theme = value;
+        if (size != Size.SWATCH) sky.getGraphicsContext2D().clearRect(0, 0, sky.getWidth(), sky.getHeight());
         rounded = soft;
         requestLayout();
     }
@@ -221,12 +233,17 @@ final class Landscape extends Region {
         canvas.setWidth(w);
         canvas.setHeight(h);
         var g = canvas.getGraphicsContext2D();
+        if (theme == Theme.GLASS) {
+            GlassArt.draw(g, w, h, size == Size.POSTER);
+            return;
+        }
         if (size == Size.POSTER) {
             horizon(g, w, h);
             return;
         }
         var random = new Random(9172);
         String[] palette = switch (theme) {
+            case GLASS -> throw new IllegalStateException("Glass uses local artwork");
             case OBSIDIAN -> new String[]{"#0D1018","#343B50","#B6BDD5","#F9FCFF","#566070","#333D52","#222B39","#10141D"};
             case MIDNIGHT -> new String[]{"#06133B","#1F4197","#84C8FF","#FAFAFF","#506BC1","#304993","#172F6B","#0B1533"};
             case GRAPHITE -> new String[]{"#1E2027","#585E65","#CCCFD2","#FFF3D7","#746F71","#585257","#343640","#191C24"};

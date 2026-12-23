@@ -5,6 +5,7 @@
 <?import javafx.scene.shape.Arc?>
 <?import javafx.scene.shape.Rectangle?>
 <StackPane fx:id="shell" xmlns:fx="http://javafx.com/fxml/1">
+    <Region fx:id="glassBackdrop" visible="false" managed="false" mouseTransparent="true"/>
     <BorderPane fx:id="workspace">
         <left>
             <HBox>
@@ -25,12 +26,14 @@
                     <tooltip><Tooltip text="Search vault  ·  Ctrl+F"/></tooltip>
                 </Button>
                 <Button fx:id="dashboard" styleClass="nav" onAction="#dashboard" text="Dashboard" maxWidth="Infinity"/>
-                <Button fx:id="all" styleClass="nav" onAction="#all" maxWidth="Infinity" accessibleText="All items"/>
-                <Button fx:id="showStars" accessibleText="Favorites" onAction="#toggleStars" styleClass="nav" maxWidth="Infinity">
-                    <tooltip><Tooltip text="Favorites"/></tooltip>
-                </Button>
-                <Button fx:id="notes" styleClass="nav" onAction="#notes" maxWidth="Infinity" accessibleText="Secure notes"/>
-                <Button fx:id="manage" styleClass="nav" onAction="#manage" maxWidth="Infinity" accessibleText="Categories"/>
+                <GridPane fx:id="shelves" minWidth="0">
+                    <Button fx:id="all" styleClass="nav" onAction="#all" maxWidth="Infinity" accessibleText="All items"/>
+                    <Button fx:id="showStars" accessibleText="Favorites" onAction="#toggleStars" styleClass="nav" maxWidth="Infinity">
+                        <tooltip><Tooltip text="Favorites"/></tooltip>
+                    </Button>
+                    <Button fx:id="notes" styleClass="nav" onAction="#notes" maxWidth="Infinity" accessibleText="Secure notes"/>
+                    <Button fx:id="manage" styleClass="nav" onAction="#manage" maxWidth="Infinity" accessibleText="Categories"/>
+                </GridPane>
                 <HBox fx:id="categoryHeader" alignment="CENTER_LEFT" styleClass="category-filter-heading">
                     <Label styleClass="section-label" text="Filter by"/>
                     <Region HBox.hgrow="ALWAYS"/>
@@ -79,8 +82,8 @@
         <center>
             <StackPane fx:id="pages" minWidth="0" minHeight="0">
                 <VBox fx:id="itemsPage" styleClass="gap-12,vault-list" minWidth="0">
-                    <HBox alignment="CENTER_LEFT" styleClass="gap-8,workspace-bar">
-                        <StackPane HBox.hgrow="ALWAYS" minWidth="0" alignment="CENTER_LEFT">
+                    <HBox fx:id="itemToolbar" alignment="CENTER_LEFT" styleClass="gap-8,workspace-bar">
+                        <StackPane fx:id="itemSearch" HBox.hgrow="ALWAYS" minWidth="0" alignment="CENTER_LEFT">
                             <TextField fx:id="search" promptText="Search by title or website" styleClass="search" accessibleText="Search by title or website"/>
                             <HBox mouseTransparent="true" maxWidth="44" alignment="CENTER">
                                 <SVGPath styleClass="icon,search-icon" content="M12 12 L17 17 M14 7 A7 7 0 1 1 0 7 A7 7 0 1 1 14 7"/>
@@ -97,7 +100,7 @@
                         <HBox styleClass="gap-8" fx:id="headerRow" alignment="CENTER_LEFT">
                             <Label fx:id="pageTitle" text="All items" styleClass="heading"/>
                             <Label fx:id="counter" styleClass="muted,small"/>
-                            <Region HBox.hgrow="ALWAYS"/>
+                            <Region fx:id="headerSpacer" HBox.hgrow="ALWAYS"/>
                         <ComboBox fx:id="filter" prefWidth="182" accessibleText="Filter by category"/>
                         <ComboBox fx:id="sortOrder" prefWidth="164" accessibleText="Sort items"/>
                         <Button fx:id="view" minWidth="-Infinity" text="View item" onAction="#view" styleClass="secondary"/>
@@ -105,7 +108,8 @@
                     </StackPane>
                     <Label fx:id="status" managed="false" visible="false" styleClass="error" wrapText="true"/>
                     <HBox VBox.vgrow="ALWAYS" spacing="0" minHeight="0">
-                        <StackPane fx:id="tablePanel" HBox.hgrow="ALWAYS" minWidth="0" styleClass="panel">
+                        <VBox fx:id="listColumn" HBox.hgrow="ALWAYS" minWidth="0" spacing="5">
+                        <StackPane fx:id="tablePanel" VBox.vgrow="ALWAYS" minWidth="0" styleClass="panel">
                             <TableView fx:id="table" fixedCellSize="64" minWidth="0" accessibleText="Vault items">
                                 <columns>
                                     <TableColumn fx:id="nameColumn" text="Item" sortable="false" reorderable="false" minWidth="150" prefWidth="245"/>
@@ -127,6 +131,7 @@
                                 </placeholder>
                             </TableView>
                         </StackPane>
+                        </VBox>
                         <Region fx:id="detailGrip" focusTraversable="true" accessibleText="Resize details" styleClass="resize-grip"/>
                         <StackPane fx:id="inspector" prefWidth="410" minWidth="-Infinity" maxWidth="-Infinity"/>
                     </HBox>

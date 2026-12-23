@@ -6,19 +6,27 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.VBox;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.geometry.Pos;
+import javafx.css.PseudoClass;
+import kg.ecla.shadowvault.model.Preferences;
 import kg.ecla.shadowvault.model.EntryData;
 import kg.ecla.shadowvault.model.NoteData;
 
 final class DetailsController {
     @FXML private Label title, website, category, password, login, note, detailsHeading, noteLabel, copyStatus;
     @FXML private Label detailBadge, websiteLabel, loginLabel, passwordLabel;
-    @FXML private VBox credentials;
+    @FXML private VBox credentials, recordTitle;
+    @FXML private HBox identity, detailActions, detailToolbar;
     @FXML private javafx.scene.control.MenuItem delete;
     @FXML private Button openWebsite, reveal, close, edit, copyWebsite, copyLogin, copySaved, detailStar;
     private final VaultController vault;
     private final UUID id;
     private final boolean inDialog;
     private EntryData data;
+    private boolean glassFields;
+    private int fieldThreshold;
     private RevealTimer timer;
     private final javafx.animation.PauseTransition copied =
             new javafx.animation.PauseTransition(javafx.util.Duration.seconds(2));
@@ -70,6 +78,54 @@ final class DetailsController {
         close.setVisible(inDialog);
         close.setManaged(inDialog);
         close.setCancelButton(inDialog);
+        credentials.widthProperty().addListener(_ -> layoutFields());
+        appearance(vault.preferences());
+    }
+
+    void appearance(Preferences p) {
+        boolean glass = p.theme() == Preferences.Theme.GLASS;
+        fieldThreshold = p.largeText() ? 475 : 400;
+        glassFields = glass;
+        layoutFields();
+        if (glass == (detailBadge.getParent() == recordTitle)) return;
+        if (glass) {
+            identity.getChildren().remove(detailBadge);
+            recordTitle.getChildren().addFirst(detailBadge);
+            detailToolbar.getChildren().add(detailToolbar.getChildren().indexOf(close), detailActions);
+        } else {
+            recordTitle.getChildren().remove(detailBadge);
+            identity.getChildren().addFirst(detailBadge);
+            detailToolbar.getChildren().remove(detailActions);
+            ((VBox) detailToolbar.getParent()).getChildren().add(detailActions);
+        }
+    }
+
+    // Keep the same controls, reveal timer and copy actions across a resize.
+    private void layoutFields() {
+        boolean inline = glassFields && credentials.getWidth() >= fieldThreshold;
+        if (inline == (login.getParent() instanceof HBox)) return;
+        credentials.pseudoClassStateChanged(PseudoClass.getPseudoClass("inline"), inline);
+        alignField(websiteLabel, website, inline);
+        alignField(loginLabel, login, inline);
+        alignField(passwordLabel, password, inline);
+    }
+
+    private static void alignField(Label caption, Label value, boolean inline) {
+        var line = (HBox) caption.getParent();
+        var field = (VBox) line.getParent();
+        if (inline) {
+            field.getChildren().remove(value);
+            line.getChildren().add(1, value);
+        } else {
+            line.getChildren().remove(value);
+            field.getChildren().add(value);
+        }
+        value.setMinWidth(0);
+        value.setMaxWidth(Double.MAX_VALUE);
+        value.setAlignment(inline ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
+        value.setTextAlignment(inline ? javafx.scene.text.TextAlignment.RIGHT : javafx.scene.text.TextAlignment.LEFT);
+        caption.setMinWidth(Label.USE_PREF_SIZE);
+        HBox.setHgrow(value, Priority.ALWAYS);
     }
 
     // Align a title with the unindented body only in the read-only view.

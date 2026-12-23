@@ -16,11 +16,12 @@ import javafx.util.Duration;
 import kg.ecla.shadowvault.AppContext;
 import kg.ecla.shadowvault.db.BackupDao;
 import kg.ecla.shadowvault.model.Preferences.Motion;
+import kg.ecla.shadowvault.model.Preferences.Theme;
 import kg.ecla.shadowvault.service.AuthService;
 import kg.ecla.shadowvault.service.ValidationException;
 
 final class AuthController {
-    @FXML private StackPane poster, lockMark;
+    @FXML private StackPane background, poster, lockMark;
     @FXML private VBox form, confirmGroup, restorePreview;
     @FXML private Label heading, subtitle, message, hint, restoreName, restoreInfo;
     @FXML private Label usernameMark, passwordMark, confirmationMark, capsWarning;
@@ -76,7 +77,13 @@ final class AuthController {
         });
         var prefs = context.preferences.current();
         var art = new Landscape(Landscape.Size.POSTER, prefs.theme(), false);
-        poster.getChildren().addFirst(art);
+        if (prefs.theme() == Theme.GLASS) {
+            poster.setManaged(false);
+            poster.setVisible(false);
+            if (prefs.landscape()) background.getChildren().addFirst(art);
+        } else {
+            poster.getChildren().addFirst(art);
+        }
         art.live(prefs);
         Appearance.enter(form, prefs.motion(), 0, 8);
         confirmGroup.setManaged(registering);
@@ -215,16 +222,18 @@ final class AuthController {
         submit.getStyleClass().removeAll("primary", "danger");
         submit.getStyleClass().add(replacing ? "danger" : "primary");
         submit.setGraphic((replacing ? Glyph.RESET : Glyph.NEXT).icon());
-        lockMark.getChildren().setAll((replacing ? Glyph.RESET : registering ? Glyph.SHIELD : Glyph.LOCK).icon());
+        boolean glass = context.preferences.current().theme() == Theme.GLASS;
+        lockMark.getChildren().setAll(glass ? GlassArt.dial()
+                : (replacing ? Glyph.RESET : registering ? Glyph.SHIELD : Glyph.LOCK).icon());
         if (replacing) {
             heading.setText("Restore backup");
             subtitle.setText("Confirm with your current username and master password. You’ll sign in again after restoring.");
         } else if (registering) {
             heading.setText("Create your vault");
-            subtitle.setText("Set up your private vault on this device.");
+            subtitle.setText(glass ? "Set up Shadow Vault, your offline password manager." : "Set up your private vault on this device.");
         } else {
-            heading.setText("Welcome back");
-            subtitle.setText("Sign in to unlock your vault.");
+            heading.setText(glass ? "Shadow Vault" : "Welcome back");
+            subtitle.setText(glass ? "Unlock your offline password manager." : "Sign in to unlock your vault.");
         }
         busy(false);
     }

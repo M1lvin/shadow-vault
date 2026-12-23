@@ -24,7 +24,7 @@ class PreferenceStoreTest {
         String original = Files.readString(file);
         for (var broken : java.util.List.of(original.replace("lockMinutes=10", "lockMinutes=0"),
                 original.replace("rounded=true", "rounded=maybe"), original.replace("length=20", "length=7"),
-                original.replace("theme=AURORA", "theme=UNKNOWN"), "x".repeat(8200))) {
+                original.replace("theme=" + Preferences.DEFAULT.theme(), "theme=UNKNOWN"), "x".repeat(8200))) {
             Files.writeString(file, broken);
             store.load();
             assertFalse(store.configured());
@@ -33,6 +33,20 @@ class PreferenceStoreTest {
         }
         store.save(Preferences.DEFAULT);
         assertTrue(store.configured());
+    }
+
+    @Test void newProfilesUseBlackGlassAndExistingAuroraProfilesKeepTheirTheme() throws Exception {
+        Path file = profile.resolve(".preferences-v1");
+        var store = new PreferenceStore(file);
+        store.load();
+        assertEquals(Preferences.Theme.GLASS, store.current().theme());
+        store.save(store.current());
+        String existing = Files.readString(file).replace("theme=GLASS", "theme=AURORA");
+        Files.writeString(file, existing);
+        store.load();
+        assertTrue(store.configured());
+        assertEquals(Preferences.Theme.AURORA, store.current().theme());
+        assertEquals(existing, Files.readString(file));
     }
 
     @Test void previousProfileKeepsItsHomeAndLoadsWithLiveScenery() throws Exception {

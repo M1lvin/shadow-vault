@@ -29,7 +29,12 @@ import kg.ecla.shadowvault.service.LibraryStore;
 final class VaultController {
     @FXML private StackPane shell, overlay, inspector, pages;
     @FXML private BorderPane workspace;
+    @FXML private Region glassBackdrop;
     @FXML private StackPane masthead;
+    @FXML private GridPane shelves;
+    @FXML private VBox listColumn;
+    @FXML private HBox itemToolbar, headerRow;
+    @FXML private Region headerSpacer;
     @FXML private Button openPreferences, quickTour, clearSearch, logout;
     @FXML private Label searchHint, lockStatus, toolsLabel;
     @FXML private VBox sidebar, profileName;
@@ -365,6 +370,11 @@ final class VaultController {
     private void preview(Preferences p) {
         visual = p;
         Appearance.apply(shell, p);
+        boolean backdrop = p.theme() == Theme.GLASS && p.landscape();
+        visible(glassBackdrop, backdrop);
+        panelsLayout.wideDetails(p.theme() == Theme.GLASS && !p.showColumns());
+        arrangeToolbar(p.theme() == Theme.GLASS);
+        if (details != null) details.appearance(p);
         String name = session.username();
         owner.setText(p.hideOwner() ? "Private" : name);
         avatar.setText(PreferencesController.avatarText(p.avatar(), p.hideOwner() ? "◆" : ItemCells.initial(name)));
@@ -1036,15 +1046,44 @@ final class VaultController {
         compactNavigation();
     }
 
+    private void arrangeToolbar(boolean glass) {
+        if (glass == (pageTitle.getParent() == itemToolbar)) return;
+        if (glass) {
+            headerRow.getChildren().removeAll(pageTitle, counter, headerSpacer);
+            headerRow.getChildren().add(1, headerSpacer);
+            itemToolbar.getChildren().addAll(0, List.of(pageTitle, counter));
+            itemsPage.getChildren().remove(masthead);
+            listColumn.getChildren().addFirst(masthead);
+        } else {
+            itemToolbar.getChildren().removeAll(pageTitle, counter);
+            headerRow.getChildren().remove(headerSpacer);
+            headerRow.getChildren().addAll(0, List.of(pageTitle, counter, headerSpacer));
+            listColumn.getChildren().remove(masthead);
+            itemsPage.getChildren().add(1, masthead);
+        }
+    }
+
     private void compactNavigation() {
         boolean compact = panelsLayout.collapsed();
-        for (Button button : List.of(all, showStars, notes, manage)) {
-            if (!(button.getGraphic() instanceof HBox row)) continue;
-            row.setAlignment(compact ? Pos.CENTER : Pos.CENTER_LEFT);
-            for (int i = 1; i < row.getChildren().size(); i++) {
-                var child = row.getChildren().get(i);
-                visible(child, !compact && (visual.showCounts() || !child.getStyleClass().contains("nav-count")));
+        boolean tiles = visual.theme() == Theme.GLASS && !compact;
+        int across = tiles ? 2 : 1;
+        if (shelves.getColumnConstraints().size() != across) {
+            shelves.getColumnConstraints().clear();
+            for (int i = 0; i < across; i++) {
+                var column = new ColumnConstraints();
+                column.setPercentWidth(100.0 / across);
+                shelves.getColumnConstraints().add(column);
             }
+            shelves.setHgap(tiles ? 7 : 0);
+            shelves.setVgap(tiles ? 7 : 3);
+            shelves.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("tiles"), tiles);
+        }
+        int i = 0;
+        for (Button button : List.of(all, showStars, notes, manage)) {
+            GridPane.setConstraints(button, i % across, i / across);
+            if (button.getGraphic() instanceof ShelfGraphic graphic)
+                graphic.arrange(tiles, compact, visual.showCounts());
+            i++;
         }
     }
 
@@ -1054,12 +1093,13 @@ final class VaultController {
         if (railSlide != null) railSlide.stop();
         selectionRail.translateYProperty().unbind();
         var center = button.layoutYProperty().add(button.heightProperty().subtract(selectionRail.getHeight()).divide(2));
+        var target = button.getParent() == shelves ? center.add(shelves.layoutYProperty()) : center;
         if (visual.motion() == Motion.GLIDE && button.getHeight() > 0 && selectionRail.getScene() != null) {
             railSlide = new javafx.animation.TranslateTransition(Duration.millis(180), selectionRail);
-            railSlide.setToY(center.get());
-            railSlide.setOnFinished(_ -> selectionRail.translateYProperty().bind(center));
+            railSlide.setToY(target.get());
+            railSlide.setOnFinished(_ -> selectionRail.translateYProperty().bind(target));
             railSlide.play();
-        } else selectionRail.translateYProperty().bind(center);
+        } else selectionRail.translateYProperty().bind(target);
     }
 
     private void navigation(Listing data, Category choice) {
@@ -1224,6 +1264,15 @@ final class VaultController {
     }
 
     private void navButton(Button button, Node symbol, String text, int count, boolean active) {
+        if (button.getParent() == shelves) {
+            button.setGraphic(new ShelfGraphic(button, symbol, text, count));
+            button.setMinWidth(0);
+            button.setAccessibleText(text + ", " + count);
+            button.setTooltip(new Tooltip(text));
+            button.getStyleClass().setAll("button", "nav");
+            if (active) button.getStyleClass().add("active");
+            return;
+        }
         var spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         var amount = new Label(Integer.toString(count));

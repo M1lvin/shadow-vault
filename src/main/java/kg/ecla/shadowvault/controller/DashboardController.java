@@ -23,9 +23,9 @@ final class DashboardController implements AutoCloseable {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH);
     @FXML private HBox headline;
     @FXML private TextField dashSearch;
-    @FXML private Label dashHint;
+    @FXML private Label dashboardTitle, dashHint;
     @FXML private ScrollPane dashboardPage;
-    @FXML private Button loginCard, noteCard, starCard, dashLogin, dashNote, seeStars, seeRecent,
+    @FXML private Button loginCard, noteCard, starCard, firstLogin, dashLogin, dashNote, seeStars, seeRecent,
             reviewSecurity, dashBackup;
     @FXML private Label today, welcome, dashStatus, auditHeading, starHeading, recentHeading,
             backupHeading, checkedTotal, clearTotal, flaggedTotal, reuseTotal, backupDate;
@@ -35,7 +35,7 @@ final class DashboardController implements AutoCloseable {
     @FXML private GridPane columns;
     @FXML private Button addDashBlocks, dashGenerator, dashCategory, dashLock, dashManage;
     @FXML private Label actionsHeading, categoriesHeading;
-    @FXML private VBox recentRows;
+    @FXML private VBox recentRows, emptyRecent;
     @FXML private Arc auditArc;
     @FXML private javafx.scene.shape.Circle auditTrack;
     private final VaultController vault;
@@ -75,6 +75,8 @@ final class DashboardController implements AutoCloseable {
         dashNote.setGraphic(Glyph.PAPER.icon());
         dashLogin.setOnAction(_ -> vault.newDashboardItem(false));
         dashNote.setOnAction(_ -> vault.newDashboardItem(true));
+        firstLogin.setGraphic(Glyph.PLUS.icon());
+        firstLogin.setOnAction(dashLogin.getOnAction());
         loginCard.setOnAction(_ -> vault.logins());
         noteCard.setOnAction(_ -> vault.notes());
         starCard.setOnAction(_ -> vault.favorites());
@@ -214,6 +216,10 @@ final class DashboardController implements AutoCloseable {
     }
 
     void preview(Preferences p) {
+        dashboardTitle.setVisible(p.theme() == Preferences.Theme.GLASS);
+        dashboardTitle.setManaged(dashboardTitle.isVisible());
+        // Glass draws a visible edge around Recent. Match the height of the adjoining column.
+        VBox.setVgrow(columns, p.theme() == Preferences.Theme.GLASS ? Priority.NEVER : Priority.ALWAYS);
         String date = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH).format(LocalDate.now(clock));
         today.setText(date);
         welcome.setText(vault.greeting());
@@ -300,9 +306,9 @@ final class DashboardController implements AutoCloseable {
         if (!ready) return;
         List<Item> starred = items.stream().filter(item -> vault.favorite(item.id())).toList();
         long notes = items.stream().filter(item -> item.type() == EntryType.NOTE).count();
-        metric(loginCard, Glyph.KEY, "Logins", items.size() - notes);
-        metric(noteCard, Glyph.PAPER, "Secure notes", notes);
-        metric(starCard, Glyph.STAR, "Favorites", starred.size());
+        metric(p, loginCard, Glyph.KEY, "Logins", items.size() - notes);
+        metric(p, noteCard, Glyph.PAPER, "Secure notes", notes);
+        metric(p, starCard, Glyph.STAR, "Favorites", starred.size());
         favoriteTiles.getChildren().clear();
         recentRows.getChildren().clear();
         if (layout.contains(FAVORITES)) {
@@ -316,7 +322,8 @@ final class DashboardController implements AutoCloseable {
                     vault::all, Glyph.STAR));
         }
         if (layout.contains(RECENT) && items.isEmpty()) {
-            recentRows.getChildren().add(hint("Create your first login", () -> vault.newDashboardItem(false), Glyph.KEY));
+            recentRows.getChildren().add(p.theme() == Preferences.Theme.GLASS ? emptyRecent
+                    : hint("Create your first login", () -> vault.newDashboardItem(false), Glyph.KEY));
         }
     }
 
@@ -330,11 +337,12 @@ final class DashboardController implements AutoCloseable {
         return button;
     }
 
-    private static void metric(Button button, Glyph glyph, String name, long count) {
+    private static void metric(Preferences p, Button button, Glyph glyph, String name, long count) {
         button.setGraphic(glyph.icon());
-        button.setText(name);
-        button.setTooltip(new Tooltip(name + " · " + count));
-        button.setAccessibleText(name + ", " + count);
+        boolean show = p.theme() == Preferences.Theme.GLASS && p.showCounts();
+        button.setText(show ? name + "  " + count : name);
+        button.setTooltip(new Tooltip(p.showCounts() ? name + " · " + count : name));
+        button.setAccessibleText(p.showCounts() ? name + ", " + count : name);
     }
 
     private Node row(Item item, boolean tile, Preferences p) {

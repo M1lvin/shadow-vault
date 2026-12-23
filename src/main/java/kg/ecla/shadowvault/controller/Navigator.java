@@ -63,7 +63,9 @@ public final class Navigator implements AutoCloseable {
         stage.setMinHeight(Math.min(700, bounds.getHeight()));
         stage.setWidth(Math.min(1280, bounds.getWidth()));
         stage.setHeight(Math.min(800, bounds.getHeight()));
-        scene.getStylesheets().add(Objects.requireNonNull(App.class.getResource("css/vault.css")).toExternalForm());
+        for (String name : new String[]{"vault", "glass"}) {
+            scene.getStylesheets().add(Objects.requireNonNull(App.class.getResource("css/" + name + ".css")).toExternalForm());
+        }
         stage.setScene(scene);
         try {
             var mark = (javafx.scene.Group) FXMLLoader.load(App.class.getResource("icons/brand.fxml"));
@@ -107,8 +109,8 @@ public final class Navigator implements AutoCloseable {
         window.getIcons().setAll(stage.getIcons());
         var bounds = Screen.getScreensForRectangle(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight())
                 .stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
-        var content = new Scene(controller.card(), Math.min(controller.themeOnly() ? 510 : 818, bounds.getWidth() - 32),
-                Math.min(controller.themeOnly() ? 504 : 656, bounds.getHeight() - 66));
+        var content = new Scene(controller.card(), Math.min(controller.themeOnly() ? 746 : 818, bounds.getWidth() - 32),
+                Math.min(controller.themeOnly() ? 382 : 656, bounds.getHeight() - 66));
         content.getStylesheets().setAll(scene.getStylesheets());
         window.setScene(content);
         window.setResizable(false);
@@ -160,6 +162,7 @@ public final class Navigator implements AutoCloseable {
             var preferences = context.preferences.current();
             Appearance.apply(root, preferences);
             scene.setFill(javafx.scene.paint.Color.web(switch (preferences.theme()) {
+                case GLASS -> "#101113";
                 case AURORA, OBSIDIAN -> "#161B21";
                 case MIDNIGHT -> "#0D162A";
                 case GRAPHITE -> "#232426";

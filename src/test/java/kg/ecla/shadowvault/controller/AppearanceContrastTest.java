@@ -29,8 +29,11 @@ class AppearanceContrastTest {
                 for (String bg : surfaces) check(theme, palette.get(text), palette.get(bg));
             }
             check(theme, palette.get("danger"), palette.get("danger-bg"));
+            if (theme == Theme.GLASS) {
+                for (String tile : List.of("action-blue", "folder-gold", "folder-purple", "folder-teal"))
+                    check(theme, palette.get("action-ink"), palette.get(tile));
+            }
             for (var choice : Accent.values()) {
-                if (choice == Accent.AUTO) continue;
                 var accent = Color.web(Appearance.accent(theme, choice));
                 for (String bg : surfaces) check(theme, accent, palette.get(bg));
                 check(theme, palette.get("ink"), accent);

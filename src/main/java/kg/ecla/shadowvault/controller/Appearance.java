@@ -26,13 +26,13 @@ final class Appearance {
     static String accent(Theme theme, Accent choice) {
         boolean light = theme.light();
         return switch (choice) {
-            case AUTO -> accent(theme, switch (theme) {
-                case OBSIDIAN, GRAPHITE, EMERALD, PEARL, AURORA -> Accent.MINT;
-                case MIDNIGHT -> Accent.BLUE;
-                case DUSK -> Accent.LILAC;
-                case GLACIER -> Accent.BLUE;
-                case SOLSTICE -> Accent.AMBER;
-            });
+            case AUTO -> switch (theme) {
+                case GLASS -> "#82BCFF";
+                case OBSIDIAN, GRAPHITE, EMERALD, PEARL, AURORA -> accent(theme, Accent.MINT);
+                case MIDNIGHT, GLACIER -> accent(theme, Accent.BLUE);
+                case DUSK -> accent(theme, Accent.LILAC);
+                case SOLSTICE -> accent(theme, Accent.AMBER);
+            };
             case MINT -> light ? "#007364" : "#68E2C2";
             case BLUE -> light ? "#235AC6" : "#88B9FF";
             case LILAC -> light ? "#7041BB" : "#C2A5FF";
@@ -43,8 +43,9 @@ final class Appearance {
 
     static void apply(Node root, Preferences p) {
         for (Theme theme : Theme.values()) root.getStyleClass().remove(theme.name().toLowerCase(Locale.ROOT));
-        root.getStyleClass().removeAll("square", "large", "animated", "glide");
+        root.getStyleClass().removeAll("square", "large", "animated", "glide", "system-accent");
         root.getStyleClass().add(p.theme().name().toLowerCase(Locale.ROOT));
+        if (p.theme() == Theme.GLASS && p.accent() == Accent.AUTO) root.getStyleClass().add("system-accent");
         if (!p.rounded()) root.getStyleClass().add("square");
         if (p.largeText()) root.getStyleClass().add("large");
         if (p.motion() != Motion.OFF) root.getStyleClass().add("animated");
@@ -95,6 +96,7 @@ final class Appearance {
             case Home.SECURE_NOTES -> "Secure notes";
             case Home.ALL_ITEMS -> "All items";
             case Accent.AUTO -> "Theme color";
+            case Theme.GLASS -> "Black Glass";
             case Enum<?> item -> item.name().substring(0, 1) + item.name().substring(1).toLowerCase(Locale.ROOT);
             default -> value.toString();
         };

@@ -1236,8 +1236,55 @@ class FxScenarioIT {
         assertNull(fx(() -> node("generated")));
     }
 
+    @Test void glassPreviewCanBeCancelledAndBackdropCanBeDisabled() throws Exception {
+        registerAndSignIn();
+        until("glass workspace", () -> node("glassBackdrop") != null && node("glassBackdrop").isVisible());
+        assertTrue(fx(() -> node("glassBackdrop").isMouseTransparent()));
+        press("dashboard");
+        until("empty dashboard", () -> node("dashSearch") != null && !node("dashLogin").isDisabled());
+        until("first login prompt", () -> node("firstLogin") != null);
+        assertTrue(fx(() -> node("shelves").isVisible() && node("all").getLayoutY() == node("showStars").getLayoutY()
+                && node("notes").getLayoutY() > node("all").getLayoutY()));
+        snapshot("glass-empty");
+        press("firstLogin");
+        until("new login draft", () -> node("save") != null && node("title") instanceof TextField);
+        press("cancel");
+        until("no record created", () -> !node("overlay").isVisible() && node("firstLogin") != null);
+        press("openPreferences");
+        snapshot("glass-settings");
+        press("pickAURORA");
+        assertFalse(fx(() -> node("glassBackdrop").isManaged()));
+        press("cancelPreferences");
+        until("restore glass", () -> node("preferencesCard") == null && node("glassBackdrop").isVisible());
+        press("openPreferences");
+        toggle("landscape");
+        toggle("rounded");
+        choose("motionStyle", Motion.OFF);
+        choose("textSize", 17);
+        press("savePreferences");
+        until("plain workspace", () -> node("preferencesCard") == null && !node("glassBackdrop").isVisible());
+        close();
+        open();
+        assertEquals(Theme.GLASS, context.preferences.current().theme());
+        fx(() -> { stage.setWidth(1024); stage.setHeight(700); return null; });
+        checkUnlockLayout("glass-large");
+        assertTrue(fx(() -> node("vaultDial") instanceof javafx.scene.canvas.Canvas && !node("poster").isManaged()));
+        signIn();
+        until("plain settings persist", () -> node("shell").getStyleClass().contains("square")
+                && !node("shell").getStyleClass().contains("animated") && !node("glassBackdrop").isManaged());
+        press("dashboard");
+        checkCompactBackupWarning("glass-compact");
+        assertTrue(fx(() -> node("shelves").lookupAll(".shelf-title").stream()
+                .allMatch(n -> n instanceof Label title && !title.isTextTruncated())));
+        for (String id : java.util.List.of("quickTour", "openActions", "dashNote", "dashLogin")) {
+            assertFalse(fx(() -> ((Labeled) node(id)).isTextTruncated()), id);
+        }
+    }
+
     @Test void setupCloseLockAndReopen() throws Exception {
         setup(false);
+        assertTrue(fx(() -> node("pickGLASS").getStyleClass().contains("chosen")));
+        snapshot("glass-theme");
         press("pickDUSK");
         snapshot("p1-theme");
         fx(() -> {
@@ -1247,7 +1294,7 @@ class FxScenarioIT {
         });
         until("skipped theme", () -> activeWindow() == stage && node("dashLogin") != null);
         assertTrue(context.preferences.configured());
-        assertEquals(Theme.AURORA, context.preferences.current().theme());
+        assertEquals(Theme.GLASS, context.preferences.current().theme());
         press("logout");
         until("sign in after skip", () -> node("submit") != null);
         type("username", "Demo");
@@ -1798,11 +1845,12 @@ class FxScenarioIT {
         press("cancel");
         waitForItems(1);
         key("sidebarGrip", KeyCode.RIGHT);
+        int before = fx(() -> (int) ((javafx.scene.layout.Region) node("inspector")).getPrefWidth());
         key("detailGrip", KeyCode.LEFT);
         press("collapseSidebar");
         until("store panel choices", () -> context.workspace.current().collapsed());
         assertEquals(236, context.workspace.current().sidebar());
-        assertEquals(442, context.workspace.current().details());
+        assertEquals(before + 12, context.workspace.current().details());
         press("openPreferences");
         for (Theme theme : java.util.List.of(Theme.OBSIDIAN, Theme.MIDNIGHT, Theme.GRAPHITE, Theme.EMERALD, Theme.PEARL)) {
             press("pick" + theme);
@@ -1820,6 +1868,7 @@ class FxScenarioIT {
         until("collapsed on restart", () -> !node("wordmark").isManaged() && node("detailStar") != null
                 && table().getColumns().size() == 3);
         assertEquals(15, context.preferences.current().textSize());
+        assertEquals(before + 12, context.workspace.current().details());
         assertTrue(fx(() -> ((Button) node("showStars")).getText().isEmpty()));
         snapshot("pearl-columns");
         key("search", KeyCode.B, true);

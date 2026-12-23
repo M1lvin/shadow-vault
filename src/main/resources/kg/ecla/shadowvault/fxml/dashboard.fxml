@@ -4,8 +4,19 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.*?>
 <ScrollPane xmlns:fx="http://javafx.com/fxml/1" fx:id="dashboardPage" fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" minWidth="0" minHeight="0">
+    <fx:define>
+        <VBox fx:id="emptyRecent" alignment="CENTER" spacing="14" VBox.vgrow="ALWAYS" styleClass="first-login">
+            <StackPane styleClass="crystal-mark" minWidth="64" maxWidth="64" minHeight="64" maxHeight="64">
+                <fx:include source="../icons/brand.fxml"/>
+            </StackPane>
+            <Label text="Your vault is empty" styleClass="dash-title"/>
+            <Label text="New logins and notes will appear here." wrapText="true" textAlignment="CENTER" styleClass="muted,caption"/>
+            <Button fx:id="firstLogin" text="Create your first login" styleClass="primary"/>
+        </VBox>
+    </fx:define>
     <VBox fx:id="board" styleClass="gap-16,dashboard" minWidth="0">
         <HBox alignment="CENTER_LEFT" styleClass="gap-8,workspace-bar">
+            <Label fx:id="dashboardTitle" text="Dashboard" styleClass="heading" managed="false" visible="false"/>
             <StackPane HBox.hgrow="ALWAYS" minWidth="100" alignment="CENTER_LEFT">
                 <TextField fx:id="dashSearch" promptText="Search vault" styleClass="search" accessibleText="Search vault"/>
                 <HBox alignment="CENTER" maxWidth="44" mouseTransparent="true">

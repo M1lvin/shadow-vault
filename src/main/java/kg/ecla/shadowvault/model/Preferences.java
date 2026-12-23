@@ -12,7 +12,7 @@ public record Preferences(Theme theme, Accent accent, Motion motion, boolean rou
                           int lockMinutes, boolean lockMinimized, int clipboardSeconds, int revealSeconds,
                           int length, Set<Group> groups) {
     public enum Theme {
-        OBSIDIAN, MIDNIGHT, GRAPHITE, PEARL, EMERALD, AURORA, DUSK, GLACIER, SOLSTICE;
+        GLASS, OBSIDIAN, MIDNIGHT, GRAPHITE, PEARL, EMERALD, AURORA, DUSK, GLACIER, SOLSTICE;
         public boolean light() { return this == PEARL || this == GLACIER || this == SOLSTICE; }
     }
     public enum Accent { AUTO, MINT, BLUE, LILAC, ROSE, AMBER }
@@ -25,7 +25,7 @@ public record Preferences(Theme theme, Accent accent, Motion motion, boolean rou
     public static final List<Integer> LOCK_TIMES = List.of(1, 2, 5, 10, 15, 30);
     public static final List<Integer> COPY_TIMES = List.of(5, 10, 15, 20, 30, 60);
     public static final List<Integer> REVEAL_TIMES = List.of(5, 10, 15, 30);
-    public static final Preferences DEFAULT = new Preferences(Theme.AURORA, Accent.AUTO, Motion.GLIDE,
+    public static final Preferences DEFAULT = new Preferences(Theme.GLASS, Accent.AUTO, Motion.GLIDE,
             true, true, true, Density.REGULAR, 14, false, Home.ALL_ITEMS, Sort.TITLE, true, true, true,
             false, Avatar.INITIAL, 10, false, 20, 10, 20, EnumSet.allOf(Group.class));
 

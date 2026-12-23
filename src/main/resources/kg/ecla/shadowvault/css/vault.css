@@ -63,6 +63,14 @@
     -fx-stroke-line-join: round;
     -fx-stroke-line-cap: round;
 }
+.root.glass {
+    -sv-bg: #101113; -sv-side: #191A1D; -sv-panel: #1C1D20; -sv-raised: #292A2E;
+    -sv-edge: #424346; -sv-line: #313236; -sv-text: #F5F5F7; -sv-muted: #B4B5BA;
+    -sv-hover: #28292D; -sv-selected: #303237; -sv-ink: #09111C;
+    -sv-action-blue: #1265D3; -sv-action-ink: white;
+    -sv-folder-gold: #995200; -sv-folder-purple: #7046CA; -sv-folder-teal: #007568;
+    -sv-success: #7EDDC3; -sv-danger: #FF99A9; -sv-warning: #FFD095; -sv-danger-bg: #3B1C26;
+}
 .root.aurora, .root.obsidian {
     -sv-bg: #161B21; -sv-side: #11151A; -sv-panel: #1A2027; -sv-raised: #212831;
     -sv-edge: #35404C; -sv-line: #2B333D; -sv-text: #F1F4F7; -sv-muted: #A2B0BD;

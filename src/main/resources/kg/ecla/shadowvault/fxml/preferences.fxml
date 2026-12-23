@@ -48,7 +48,7 @@
                     <Label text="Text size" styleClass="field-label"/><ComboBox fx:id="textSize" accessibleText="Text size" prefWidth="100"/>
                     <CheckBox fx:id="landscape" text="Scenic header"/>
                     <CheckBox fx:id="liveScenery" text="Live scenery">
-                        <tooltip><Tooltip text="Stars, clouds and ripples in Glide mode"/></tooltip>
+                        <tooltip><Tooltip text="Animate artwork in Glide mode"/></tooltip>
                     </CheckBox>
                 </HBox>
                 <HBox fx:id="previewRow" alignment="CENTER_LEFT" styleClass="gap-12,preview-row">
@@ -79,7 +79,7 @@
                 <CheckBox fx:id="previewDetails" text="Open item details automatically on wide screens"/>
                 <CheckBox fx:id="showWebsites" text="Show website addresses in the list"/>
                 <CheckBox fx:id="showColumns" text="Keep category and date columns beside the details panel"/>
-                <CheckBox fx:id="showCounts" text="Show counts in the sidebar"/>
+                <CheckBox fx:id="showCounts" text="Show counts in the sidebar and Dashboard shortcuts"/>
                 <HBox alignment="CENTER_LEFT" styleClass="gap-8,shortcuts">
                     <Label text="Ctrl F" styleClass="keycap"/><Label text="Search" styleClass="muted,small"/>
                     <Region HBox.hgrow="ALWAYS"/>

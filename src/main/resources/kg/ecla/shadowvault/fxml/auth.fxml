@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<HBox fx:id="background" styleClass="auth-bg" xmlns:fx="http://javafx.com/fxml/1">
+<StackPane fx:id="background" styleClass="auth-bg" xmlns:fx="http://javafx.com/fxml/1">
+    <HBox alignment="CENTER">
     <StackPane fx:id="poster" minWidth="0" HBox.hgrow="ALWAYS">
         <VBox styleClass="poster-copy" alignment="TOP_LEFT" spacing="12">
             <HBox alignment="CENTER_LEFT" spacing="12">
@@ -13,9 +14,9 @@
             <Label text="Save logins and private notes on this device." styleClass="poster-subtitle" wrapText="true"/>
         </VBox>
     </StackPane>
-    <StackPane minWidth="488" prefWidth="548" maxWidth="548">
+    <StackPane styleClass="auth-stage" minWidth="488" prefWidth="548" maxWidth="548">
         <VBox styleClass="auth-card" spacing="18" maxWidth="394" maxHeight="-Infinity">
-            <VBox spacing="6">
+            <VBox styleClass="auth-heading" spacing="6">
                 <StackPane fx:id="lockMark" styleClass="lock-mark" maxWidth="-Infinity"/>
                 <Label fx:id="heading" styleClass="heading"/>
                 <Label fx:id="subtitle" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
@@ -63,4 +64,5 @@
             </HBox>
         </VBox>
     </StackPane>
-</HBox>
+    </HBox>
+</StackPane>

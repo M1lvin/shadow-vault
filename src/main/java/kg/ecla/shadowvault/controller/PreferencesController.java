@@ -125,7 +125,6 @@ final class PreferencesController {
         for (Node child : stylePage.getChildren()) visible(child, child == themeChoices);
         preferencesTitle.setText("Choose your theme");
         themeChoices.setAlignment(javafx.geometry.Pos.CENTER);
-        themeChoices.setPrefWrapLength(420);
         savePreferences.setText("Continue");
         cancelPreferences.setText("Skip");
         preferencesCard.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
@@ -267,6 +266,7 @@ final class PreferencesController {
         }
         accentName.setText(Appearance.label(accent));
         previewMotion.setDisable(motionStyle.getValue() == Motion.OFF);
+        landscape.setText(theme == Theme.GLASS ? "Glass backdrop" : "Scenic header");
         liveScenery.setDisable(motionStyle.getValue() != Motion.GLIDE);
         var value = draft(false);
         previewRow.setPrefHeight(Appearance.rowHeight(value));
