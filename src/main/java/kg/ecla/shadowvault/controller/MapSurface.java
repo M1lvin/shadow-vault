@@ -15,31 +15,38 @@ import javafx.scene.shape.ArcType;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
 import javafx.scene.text.*;
+import static kg.ecla.shadowvault.controller.MapArt.*;
 import javafx.stage.Stage;
 import kg.ecla.shadowvault.model.AccountMap.*;
 import kg.ecla.shadowvault.model.Preferences;
 import kg.ecla.shadowvault.model.Preferences.Motion;
 
-/** Two bounded, viewport-sized layers. Idle animation never redraws the labels or grid. */
+/** A fixed sky, a graph and a lightweight moving light layer. All three are viewport-sized. */
 final class MapSurface extends Region implements AutoCloseable {
-    private static final Color BLUE = Color.web("#64bcff"), LILAC = Color.web("#bc9aff"),
-            GOLD = Color.web("#ffbe69"), RED = Color.web("#ff777e"), MINT = Color.web("#56dfbd");
-    private static final Font TITLE = Font.font("Inter", FontWeight.SEMI_BOLD, 13);
-    private static final Font LETTER = Font.font("Inter", FontWeight.SEMI_BOLD, 21);
-    private final Canvas chart = new Canvas(), lights = new Canvas();
+    private final Canvas sky = new Canvas(), chart = new Canvas(), lights = new Canvas();
     private final Consumer<UUID> select;
     private final IntConsumer percent;
-    private final Map<UUID, String> titles = new HashMap<>();
+    private final Map<UUID, Badge> badges = new HashMap<>();
     private final AnimationTimer timer = new AnimationTimer() {
         @Override public void handle(long now) { pulse(now); }
     };
-    private MapDiagram diagram;
-    private UUID selected, hovered;
+    private MapDiagram overview, diagram;
+    private Map<UUID, Point2D> starts = Map.of();
+    private Set<UUID> departing = Set.of();
+    private List<MapDiagram.Route> flows = List.of();
+    private Set<Link> trail = Set.of();
+    private Map<UUID, Link> parents = Map.of();
+    private boolean focused;
+    private int lastPercent;
+    private double blend = 1;
+    private long layoutStart;
+    private UUID selected, hovered, pressedAccount;
     private Map<UUID, Integer> depth = Map.of();
     private boolean loss, fit = true, moved, continuous, glide, running;
     private double x, y, zoom = 1, targetX, targetY, targetZoom = 1, startX, startY, startZoom;
     private Point2D pressedAt, last;
-    private long travelStart, lastFrame, waveStart;
+    private long travelStart, waveStart;
+    private double travelDuration;
     private double seconds;
 
     MapSurface(Consumer<UUID> select, Runnable open, IntConsumer percent) {
@@ -48,14 +55,15 @@ final class MapSurface extends Region implements AutoCloseable {
         setId("mapSurface");
         setMinSize(0, 0);
         setFocusTraversable(true);
+        sky.setMouseTransparent(true);
         chart.setMouseTransparent(true);
         lights.setMouseTransparent(true);
-        getChildren().addAll(chart, lights);
+        getChildren().addAll(sky, chart, lights);
         setCursor(Cursor.OPEN_HAND);
         setOnMouseMoved(e -> hover(hit(e.getX(), e.getY())));
         setOnMouseExited(_ -> hover(null));
         setOnMousePressed(e -> {
-            if (!e.isPrimaryButtonDown()) return;
+            if (!e.isPrimaryButtonDown() || selected == null) return;
             requestFocus();
             pressedAt = last = new Point2D(e.getX(), e.getY());
             moved = false;
@@ -75,16 +83,23 @@ final class MapSurface extends Region implements AutoCloseable {
             last = null;
             var id = hit(e.getX(), e.getY());
             setCursor(id == null ? Cursor.OPEN_HAND : Cursor.HAND);
-            if (!moved && id != null) {
-                select.accept(id);
-                if (e.getClickCount() == 2) open.run();
+            if (!moved && e.getClickCount() == 2 && selected != null) {
+                if (pressedAccount != null && pressedAccount.equals(selected)) open.run();
+            } else if (!moved) {
+                pressedAccount = id;
+                if (id != null) select.accept(id);
             }
         });
         setOnScroll(e -> {
-            if (e.getDeltaY() != 0) {
-                zoom(Math.pow(1.14, Math.signum(e.getDeltaY())), e.getX(), e.getY());
+            if (selected != null && e.getDeltaY() != 0) {
+                double amount = Math.clamp(e.getDeltaY() / 40, -3, 3);
+                zoom(Math.pow(1.14, amount), e.getX(), e.getY());
                 e.consume();
             }
+        });
+        setOnZoom(e -> {
+            if (selected != null) zoom(e.getZoomFactor(), e.getX(), e.getY());
+            e.consume();
         });
         setOnKeyPressed(e -> {
             if (selected == null || e.isShortcutDown()) return;
@@ -107,60 +122,120 @@ final class MapSurface extends Region implements AutoCloseable {
         glide = p.motion() == Motion.GLIDE;
         continuous = glide && p.liveScenery();
         if (!glide && travelStart != 0) finishMove();
-        if (!glide) waveStart = 0;
+        if (!glide) {
+            waveStart = 0;
+            finishLayout();
+            draw();
+        }
         if (!continuous) clearLights();
         animate();
     }
 
     void display(MapDiagram d) {
-        diagram = d;
-        titles.clear();
+        overview = diagram = d;
+        selected = hovered = pressedAccount = null;
+        loss = false;
+        depth = Map.of();
+        parents = Map.of();
+        trail = Set.of();
+        flows = List.of();
+        badges.clear();
         Text measure = new Text();
-        measure.setFont(TITLE);
-        d.names().forEach((id, value) -> {
-            String s = value;
-            measure.setText(s);
-            while (measure.getLayoutBounds().getWidth() > 126 && !s.isEmpty()) {
-                s = s.substring(0, s.offsetByCodePoints(s.length(), -1));
-                measure.setText(s + "…");
-            }
-            titles.put(id, measure.getText());
-        });
-        hovered = null;
+        d.names().forEach((id, value) -> badges.put(id, Badge.make(d.data().account(id).title(), value, measure)));
+        reflow(null);
         fit = true;
         resizeMap(false);
     }
 
-    void mark(UUID id, boolean simulate, Map<UUID, Integer> impact, boolean center) {
+    void mark(UUID id, boolean simulate, List<Impact> impact, boolean center, boolean focusMode) {
         selected = id;
         loss = simulate;
-        depth = impact;
+        hovered = null;
+        trail = Set.of();
+        depth = new HashMap<>();
+        parents = new HashMap<>();
+        for (var path : impact) {
+            depth.put(path.id(), path.steps());
+            parents.put(path.id(), path.via());
+        }
+        focused = id != null && focusMode && !loss;
+        var next = focused ? overview.focus(id) : overview;
+        boolean changing = next != diagram;
+        if (changing) {
+            reflow(next);
+            diagram = next;
+        }
+        flows = diagram.routes().stream().filter(r -> loss ? highlighted(r.link()) :
+                r.link().provider().equals(id) || r.link().account().equals(id)).toList();
         waveStart = glide && id != null ? System.nanoTime() : 0;
         setAccessibleText(id == null ? "No accounts" : diagram.names().get(id)
                 + ". Arrow keys to browse, Enter to open, 0 to fit.");
-        draw();
-        animate();
-        if (id != null) {
+        if (changing || loss) fit();
+        else if (id != null) {
             var p = diagram.points().get(id);
-            if (!loss && (center || Math.abs((p.getX() - x) * zoom) + 35 > getWidth() / 2
-                    || Math.abs((p.getY() - y) * zoom) + 35 > getHeight() / 2))
+            if (center || !fit && (Math.abs((p.getX() - x) * zoom) + 60 > getWidth() / 2
+                    || Math.abs((p.getY() - y) * zoom) + 60 > getHeight() / 2))
                 move(p.getX(), p.getY(), Math.max(1, zoom), true);
         }
+        draw();
+        animate();
+    }
+
+    private void reflow(MapDiagram next) {
+        if (!glide) {
+            finishLayout();
+            return;
+        }
+        // If the user changes direction mid-flight, continue from the frame already on screen.
+        var from = new HashMap<UUID, Point2D>();
+        var leaving = new HashSet<UUID>();
+        if (next != null) {
+            for (var id : diagram.order()) {
+                if (next.points().containsKey(id)) from.put(id, position(id));
+                else if (diagram.order().size() <= 150) {
+                    from.put(id, position(id));
+                    leaving.add(id);
+                }
+            }
+        }
+        starts = from;
+        departing = leaving;
+        layoutStart = System.nanoTime();
+        blend = 0;
+    }
+
+    private void finishLayout() {
+        starts = Map.of();
+        departing = Set.of();
+        layoutStart = 0;
+        blend = 1;
+    }
+
+    private Point2D position(UUID id) {
+        var end = diagram.points().get(id);
+        if (blend == 1) return end;
+        var start = starts.getOrDefault(id, end.multiply(.82));
+        return start.interpolate(end, blend);
     }
 
     private void step(int delta) {
         var order = diagram.order();
         UUID next = order.get(Math.floorMod(order.indexOf(selected) + delta, order.size()));
         select.accept(next);
-        if (zoom < .5) {
+        if (!focused && zoom < .5) {
             var p = diagram.points().get(next);
             move(p.getX(), p.getY(), 1, true);
         }
     }
 
-    private void hover(UUID id) {
+    void hover(UUID id) {
         if (Objects.equals(hovered, id)) return;
         hovered = id;
+        var path = new HashSet<Link>();
+        if (loss && id != null) {
+            for (var step = parents.get(id); step != null; step = parents.get(step.provider())) path.add(step);
+        }
+        trail = path;
         setCursor(id == null ? Cursor.OPEN_HAND : Cursor.HAND);
         draw();
     }
@@ -169,8 +244,10 @@ final class MapSurface extends Region implements AutoCloseable {
         if (diagram == null) return null;
         var p = new Point2D(x + (sx - getWidth() / 2) / zoom, y + (sy - getHeight() / 2) / zoom);
         for (var entry : diagram.points().entrySet()) {
-            var d = p.subtract(entry.getValue());
-            if (d.magnitude() <= 34 || Math.abs(d.getX()) <= 54 && Math.abs(d.getY() - labelY(entry.getValue())) <= 14)
+            Point2D at = position(entry.getKey());
+            var d = p.subtract(at);
+            if (d.magnitude() <= 34 || Math.abs(d.getX()) <= 65
+                    && Math.abs(d.getY() - labelY(at, entry.getKey().equals(selected))) <= 14)
                 return entry.getKey();
         }
         return null;
@@ -178,10 +255,11 @@ final class MapSurface extends Region implements AutoCloseable {
 
     @Override protected void layoutChildren() {
         if (chart.getWidth() == getWidth() && chart.getHeight() == getHeight()) return;
-        for (Canvas layer : List.of(chart, lights)) {
+        for (Canvas layer : List.of(sky, chart, lights)) {
             layer.setWidth(getWidth());
             layer.setHeight(getHeight());
         }
+        MapArt.sky(sky.getGraphicsContext2D(), getWidth(), getHeight());
         resizeMap(false);
     }
 
@@ -212,10 +290,11 @@ final class MapSurface extends Region implements AutoCloseable {
         targetX = cx;
         targetY = cy;
         targetZoom = scale;
-        if (smooth && glide) {
+        if (smooth && glide && (x != cx || y != cy || zoom != scale)) {
             startX = x;
             startY = y;
             startZoom = zoom;
+            travelDuration = layoutStart == 0 ? 260e6 : 460e6;
             travelStart = System.nanoTime();
         } else finishMove();
         animate();
@@ -231,7 +310,7 @@ final class MapSurface extends Region implements AutoCloseable {
 
     private void animate() {
         boolean active = getScene() != null && !isDisabled() && diagram != null
-                && (travelStart != 0 || waveStart != 0 || continuous && selected != null);
+                && (travelStart != 0 || layoutStart != 0 || waveStart != 0 || continuous && selected != null);
         if (running == active) return;
         running = active;
         if (active) timer.start();
@@ -248,22 +327,33 @@ final class MapSurface extends Region implements AutoCloseable {
     }
 
     private void pulse(long now) {
-        if (now - lastFrame < 30_000_000L && travelStart == 0) return;
         if (getScene().getWindow() instanceof Stage stage && (stage.isIconified() || !stage.isShowing())) return;
-        lastFrame = now;
         seconds = now / 1e9;
-        if (waveStart != 0 && System.nanoTime() - waveStart > (loss ? 1_500_000_000L : 420_000_000L)) {
-            waveStart = 0;
-            animate();
+        long clock = System.nanoTime();
+        boolean repaint = layoutStart != 0 || travelStart != 0;
+        if (layoutStart != 0) {
+            double t = Math.clamp((clock - layoutStart) / 460e6, 0, 1);
+            blend = t * t * (3 - 2 * t);
+            if (t == 1) finishLayout();
         }
-        if (travelStart == 0) { drawLights(); return; }
-        double t = Math.clamp((System.nanoTime() - travelStart) / 275e6, 0, 1);
-        if (t == 1) { finishMove(); animate(); return; }
-        double k = 1 - Math.pow(1 - t, 3);
-        x = startX + k * (targetX - startX);
-        y = startY + k * (targetY - startY);
-        zoom = startZoom + k * (targetZoom - startZoom);
-        draw();
+        if (waveStart != 0 && clock - waveStart > (loss ? 1_750_000_000L : 570_000_000L)) waveStart = 0;
+        if (travelStart != 0) {
+            double t = Math.clamp((clock - travelStart) / travelDuration, 0, 1);
+            double k = travelDuration == 260e6 ? 1 - Math.pow(1 - t, 3) : t * t * (3 - 2 * t);
+            // Interpolate the projected translation. A point under the wheel stays at the cursor.
+            zoom = startZoom + k * (targetZoom - startZoom);
+            x = (startX * startZoom * (1 - k) + targetX * targetZoom * k) / zoom;
+            y = (startY * startZoom * (1 - k) + targetY * targetZoom * k) / zoom;
+            if (t == 1) {
+                x = targetX;
+                y = targetY;
+                zoom = targetZoom;
+                travelStart = 0;
+            }
+        }
+        if (repaint) draw();
+        else drawLights();
+        animate();
     }
 
     private GraphicsContext world(Canvas layer) {
@@ -279,24 +369,47 @@ final class MapSurface extends Region implements AutoCloseable {
 
     private void draw() {
         if (diagram == null || getWidth() < 1 || getHeight() < 1) return;
-        percent.accept((int) Math.round(zoom * 100));
+        int value = (int) Math.round(zoom * 100);
+        if (lastPercent != value) percent.accept(lastPercent = value);
         var g = world(chart);
-        double gap = 24 / Math.min(1, zoom), w = getWidth() / (2 * zoom), h = getHeight() / (2 * zoom);
-        g.setFill(Color.rgb(165, 199, 255, .17));
-        for (double i = Math.ceil((x - w) / gap) * gap; i <= x + w; i += gap)
-            for (double j = Math.ceil((y - h) / gap) * gap; j <= y + h; j += gap)
-                g.fillOval(i, j, 1.6 / zoom, 1.6 / zoom);
-        g.setStroke(Color.rgb(152, 196, 255, .09));
-        g.setLineWidth(1 / zoom);
-        for (int r : new int[]{114, 204, 302}) g.strokeOval(-r, -r, r * 2, r * 2);
-        for (var route : diagram.routes()) edge(g, route);
+        double w = getWidth() / (2 * zoom), h = getHeight() / (2 * zoom);
+        orbits(g, zoom, focused);
         g.setTextAlign(TextAlignment.CENTER);
         g.setTextBaseline(VPos.CENTER);
-        for (var id : diagram.order()) {
-            var p = diagram.points().get(id);
-            if (Math.abs(p.getX() - x) < w + 78 && Math.abs(p.getY() - y) < h + 70) node(g, id, p);
+        for (var route : diagram.routes()) edge(g, moving(route));
+        if (focused && zoom > .75 && diagram.routes().size() <= 5 && blend > .7) {
+            for (var route : diagram.routes()) {
+                if (tagged(route.link())) {
+                    var mid = moving(route).at(.5);
+                    routeTag(g, mid, route.link().kind(), color(route.link()), Math.min(1, (blend - .7) / .3));
+                }
+            }
         }
+        for (var id : departing) {
+            var point = starts.get(id);
+            double fade = Math.max(0, 1 - blend * 2.4);
+            if (fade == 0) break;
+            g.save();
+            g.translate(point.getX(), point.getY());
+            g.setGlobalAlpha(fade);
+            g.scale(.8 + .2 * fade, .8 + .2 * fade);
+            medallion(g, badges.get(id), zoom, false, false, diagram.data().finding(id) != null, false, 0, 0);
+            g.restore();
+        }
+        for (var id : diagram.order()) {
+            if (id.equals(selected)) continue;
+            var p = position(id);
+            if (Math.abs(p.getX() - x) < w + 86 && Math.abs(p.getY() - y) < h + 80) node(g, id, p);
+        }
+        if (selected != null) node(g, selected, position(selected));
         if (continuous || waveStart != 0) drawLights();
+    }
+
+    private MapDiagram.Route moving(MapDiagram.Route r) {
+        if (blend == 1) return r;
+        var a = position(r.link().provider()).subtract(diagram.points().get(r.link().provider()));
+        var b = position(r.link().account()).subtract(diagram.points().get(r.link().account()));
+        return new MapDiagram.Route(r.link(), r.from().add(a), r.control().add(a.midpoint(b)), r.to().add(b));
     }
 
     private boolean highlighted(Link link) {
@@ -307,132 +420,129 @@ final class MapSurface extends Region implements AutoCloseable {
         return loss && highlighted(link) ? GOLD : link.kind() == Kind.SIGN_IN ? BLUE : LILAC;
     }
 
+    private boolean hot(Link link) {
+        return loss ? trail.contains(link) : link.provider().equals(hovered) || link.account().equals(hovered);
+    }
+
+    private boolean tagged(Link link) {
+        if (!focused || zoom <= .75 || diagram.routes().size() > 5) return false;
+        var id = link.provider().equals(selected) ? link.account() : link.provider();
+        return diagram.routes().stream().noneMatch(r -> !r.link().equals(link)
+                && (r.link().provider().equals(id) || r.link().account().equals(id)));
+    }
+
     private void edge(GraphicsContext g, MapDiagram.Route r) {
+        var link = r.link();
         var a = r.from();
         var b = r.to();
         var c = r.control();
-        var color = color(r.link());
+        var color = color(link);
+        boolean hot = hot(link);
         g.save();
-        if (!highlighted(r.link())) g.setGlobalAlpha(.16);
+        double alpha = !highlighted(link) ? .14 : !hot && (!trail.isEmpty() || !loss && hovered != null) ? .35 : 1;
+        g.setGlobalAlpha(blend * alpha);
         g.beginPath();
         g.moveTo(a.getX(), a.getY());
         g.quadraticCurveTo(c.getX(), c.getY(), b.getX(), b.getY());
-        g.setStroke(tint(color, .085));
-        g.setLineWidth(7);
+        g.setStroke(tint(color, hot ? .14 : .055));
+        g.setLineWidth(hot ? 11 : 7);
         g.stroke();
-        g.setLineWidth(1.7);
-        g.setStroke(tint(color, .9));
-        if (r.link().kind() == Kind.RECOVERY) g.setLineDashes(5, 6);
+        g.setLineWidth(hot ? 2.45 : 1.55);
+        g.setStroke(new LinearGradient(a.getX(), a.getY(), b.getX(), b.getY(), false, CycleMethod.NO_CYCLE,
+                new Stop(0, tint(color, hot ? .95 : .55)), new Stop(.9, color)));
+        if (link.kind() == Kind.RECOVERY) g.setLineDashes(4, 5);
         g.stroke();
         g.translate(b.getX(), b.getY());
         g.rotate(Math.toDegrees(Math.atan2(b.getY() - c.getY(), b.getX() - c.getX())));
+        if (link.account().equals(selected)) g.translate(-9, 0);
         g.setFill(color);
         g.fillPolygon(new double[]{1,-10,-7,-10}, new double[]{0,-5,0,5}, 4);
         g.restore();
     }
 
-    private static Color tint(Color color, double alpha) { return color.deriveColor(0, 1, 1, alpha); }
-
-    private static int labelY(Point2D point) { return point.getY() < -70 ? -49 : 49; }
-
     private void node(GraphicsContext g, UUID id, Point2D p) {
-        boolean active = id.equals(selected), alert = diagram.data().finding(id) != null;
-        boolean dim = loss && !active && !depth.containsKey(id);
-        boolean hot = id.equals(hovered);
-        Color rim = loss && active ? RED : loss && !dim ? GOLD : active || hot ? BLUE : Color.web("#9baeca");
+        boolean active = id.equals(selected), hot = id.equals(hovered);
+        int steps = depth.getOrDefault(id, 0);
+        var badge = badges.get(id);
         g.save();
+        double alpha = loss && !active && !hot && steps == 0 ? .31 : 1;
+        if (blend < 1 && !starts.containsKey(id))
+            alpha *= .12 + .88 * blend;
+        g.setGlobalAlpha(alpha);
         g.translate(p.getX(), p.getY());
-        if (dim && !hot) g.setGlobalAlpha(.38);
-        if (active || hot || loss && !dim) {
-            g.setFill(new RadialGradient(0, 0, 0, 0, 74, false, CycleMethod.NO_CYCLE,
-                    new Stop(0, tint(rim, active ? .42 : .29)), new Stop(1, Color.TRANSPARENT)));
-            g.fillOval(-74,-74,148,148);
-            g.setStroke(tint(rim, .6));
-            g.setLineWidth(1);
-            g.strokeOval(-35, -35, 70, 70);
-        }
-        g.setFill(new LinearGradient(0,0,.24,1,true,CycleMethod.NO_CYCLE,
-                new Stop(0, Color.web("#161d29").interpolate(rim, active ? .5 : .28)),
-                new Stop(.57, Color.web("#131923")), new Stop(1, Color.web("#253044"))));
-        g.fillOval(-28,-28,56,56);
-        g.setLineWidth(1.5);
-        g.setStroke(new LinearGradient(0,0,.3,1,true,CycleMethod.NO_CYCLE,
-                new Stop(0, rim.brighter()), new Stop(.7, tint(rim, .35)), new Stop(1, rim)));
-        g.strokeOval(-28,-28,56,56);
-        String title = diagram.data().account(id).title();
-        var symbol = ItemCells.symbolFor(title, false);
-        g.setFill(Color.WHITE);
-        if (symbol == null) {
-            g.setFont(LETTER);
-            g.fillText(ItemCells.initial(title), 0, 0);
-        } else {
-            g.save();
-            g.translate(-11, -11);
-            g.scale(1.375, 1.375);
-            g.setStroke(Color.WHITE);
-            g.setLineWidth(1.45);
-            g.beginPath();
-            g.appendSVGPath(symbol.path());
-            g.stroke();
-            g.restore();
-        }
-        g.setFill(Color.web("#0b1019"));
-        g.fillOval(11, 10, 20, 20);
-        g.setFill(alert ? GOLD : MINT);
-        g.fillOval(13, 12, 16, 16);
-        g.setStroke(Color.web("#0b1019"));
-        g.setLineWidth(1.85);
-        if (alert) { g.strokeLine(21,16,21,20); g.strokeLine(21,23,21,23.1); }
-        else { g.strokeLine(17.5,20,20,22.5); g.strokeLine(20,22.5,24.5,17.5); }
-        if (zoom > .46 || active || hot) {
-            g.setFont(zoom < .88 ? Font.font("Inter", FontWeight.SEMI_BOLD, Math.min(17, 11.5 / zoom)) : TITLE);
-            g.setLineWidth(3);
-            g.setStroke(Color.rgb(10, 14, 22, .95));
-            g.strokeText(titles.get(id), 0, labelY(p));
-            g.setFill(active || hot ? Color.WHITE : Color.web("#dce6fa"));
-            g.fillText(titles.get(id), 0, labelY(p));
-        }
+        medallion(g, badge, zoom, active, hot, diagram.data().finding(id) != null, loss, steps, blend);
+        caption(g, badge, labelY(p, active), active, hot, zoom, loss ? active ? RED : GOLD : BLUE);
         g.restore();
     }
 
     private void drawLights() {
         var g = world(lights);
         if (selected == null) return;
-        var point = diagram.points().get(selected);
-        if (point == null) return;
+        var point = position(selected);
         if (waveStart != 0) {
             double elapsed = (System.nanoTime() - waveStart) / 1e6;
             wave(g, point, elapsed, loss ? RED : BLUE);
             if (loss) depth.forEach((id, steps) ->
-                    wave(g, diagram.points().get(id), elapsed - Math.min(1080, steps * 175), GOLD));
+                    wave(g, position(id), elapsed - Math.min(1180, steps * 225), GOLD));
         }
         if (!continuous) return;
-        g.setStroke(loss ? RED : BLUE);
-        g.setLineWidth(2.5);
-        g.strokeArc(point.getX() - 35, point.getY() - 35, 70, 70, -seconds * 38 % 360, 62, ArcType.OPEN);
-        for (var r : diagram.routes()) {
-            if (!highlighted(r.link()) || !loss && !r.link().provider().equals(selected) && !r.link().account().equals(selected)) continue;
-            var p = r.at((seconds / 2.8 + (r.link().hashCode() & 255) / 256.) % 1);
-            g.setFill(tint(color(r.link()), .24));
-            g.fillOval(p.getX() - 6, p.getY() - 6, 12, 12);
-            g.setFill(Color.WHITE);
+        g.setGlobalAlpha(blend);
+        Color accent = loss ? RED : BLUE;
+        double angle = -seconds * 34 % 360;
+        g.setStroke(accent);
+        g.setLineWidth(1.9);
+        g.strokeArc(point.getX() - 40, point.getY() - 40, 80, 80, angle, 62, ArcType.OPEN);
+        g.setStroke(tint(accent, .66));
+        g.strokeArc(point.getX() - 40, point.getY() - 40, 80, 80, angle + 180, 21, ArcType.OPEN);
+        for (var route : flows) {
+            if (!trail.isEmpty() && !hot(route.link())) continue;
+            var r = moving(route);
+            double t = (seconds / 3.1 + (r.link().hashCode() & 255) / 256.) % 1;
+            var p = r.at(t);
+            if (Math.abs(p.getX() - x) * zoom > getWidth() / 2 + 40
+                    || Math.abs(p.getY() - y) * zoom > getHeight() / 2 + 40) continue;
+            double fade = Math.min(1, Math.min(t, 1 - t) * 10);
+            if (tagged(r.link())) {
+                var mid = r.at(.5);
+                double dx = Math.abs(mid.getX() - p.getX());
+                double dy = Math.abs(mid.getY() - p.getY());
+                fade *= Math.clamp(Math.max((dx - 36) / 14, (dy - 13) / 12), 0, 1);
+                if (fade == 0) continue;
+            }
+            var color = color(r.link());
+            g.setLineWidth(2.25);
+            var last = p;
+            for (int i = 1; i <= 8; i++) {
+                var tail = r.at(Math.max(0, t - i * .018));
+                g.setStroke(tint(color, (9 - i) * .105 * fade));
+                g.strokeLine(last.getX(), last.getY(), tail.getX(), tail.getY());
+                last = tail;
+            }
+            g.setFill(tint(color, .2 * fade));
+            g.fillOval(p.getX() - 5, p.getY() - 5, 10, 10);
+            g.setFill(tint(Color.WHITE, fade));
             g.fillOval(p.getX() - 2, p.getY() - 2, 4, 4);
         }
+        g.setGlobalAlpha(1);
     }
 
     private static void wave(GraphicsContext g, Point2D p, double millis, Color color) {
-        if (millis < 0 || millis > 420) return;
-        double t = millis / 420;
-        double r = 31 + 23 * (1 - (1 - t) * (1 - t));
-        g.setLineWidth(1.8);
-        g.setStroke(tint(color, .85 * (1 - t)));
+        if (millis < 0 || millis > 570) return;
+        double t = millis / 570;
+        double r = 32 + 26 * (1 - (1 - t) * (1 - t));
+        g.setLineWidth(1.55);
+        g.setStroke(tint(color, .78 * (1 - t)));
         g.strokeOval(p.getX() - r, p.getY() - r, r * 2, r * 2);
     }
 
     @Override public void close() {
         timer.stop();
-        diagram = null;
+        overview = diagram = null;
+        finishLayout();
         depth = Map.of();
-        titles.clear();
+        parents = Map.of();
+        flows = List.of();
+        trail = Set.of();
+        badges.clear();
     }
 }

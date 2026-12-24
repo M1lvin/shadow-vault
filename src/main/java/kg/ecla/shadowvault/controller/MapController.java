@@ -15,7 +15,10 @@ import kg.ecla.shadowvault.service.VaultService;
 final class MapController implements AutoCloseable {
     @FXML private StackPane mapHost;
     @FXML private ScrollPane mapPanel;
-    @FXML private HBox mapTools;
+    @FXML private HBox mapTools, mapViews;
+    @FXML private VBox mapFrame;
+    @FXML private Button mapOverview, mapFocus, mapDemo, mapExpand;
+    @FXML private Label mapFirstValue, mapSecondValue, mapFirstLabel, mapSecondLabel;
     @FXML private VBox mapBlank, mapLinks, linkSheet, linkFields;
     @FXML private Label mapCount, mapTitle, mapCategory, mapSecurity, mapBadge, mapZoom, mapError, mapBlankIcon, mapMode;
     @FXML private Label linkHeading, linkHelp, linkPreview, linkVersion, linkError;
@@ -28,7 +31,9 @@ final class MapController implements AutoCloseable {
     private final Session session;
     private final Tasks tasks;
     private MapSurface surface;
-    private MapDiagram diagram;
+    private MapDiagram diagram, savedDiagram, sample;
+    private boolean focusMode, expanded, demo;
+    private UUID savedSelection;
     private UUID selected;
     private boolean loss, loading;
     private Link removal;
@@ -48,6 +53,22 @@ final class MapController implements AutoCloseable {
         mapBlankIcon.setGraphic(Glyph.MAP.icon());
         mapNewLink.setGraphic(Glyph.LINK.icon());
         mapOpen.setGraphic(Glyph.EXTERNAL.icon());
+        mapFocus.setGraphic(Glyph.FOCUS.icon());
+        mapOverview.setGraphic(Glyph.MAP.icon());
+        mapDemo.setDisable(true);
+        mapExpand.setGraphic(Glyph.EXPAND.icon());
+        mapExpand.setTooltip(new Tooltip("Expand map  ·  E"));
+        show(mapViews, false);
+        show(mapExpand, false);
+        surface.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.isShortcutDown() || e.isAltDown() || selected == null) return;
+            switch (e.getCode()) {
+                case F -> { if (!loss) view(!focusMode); }
+                case E -> expand();
+                default -> { return; }
+            }
+            e.consume();
+        });
         mapZoomIn.setGraphic(Glyph.PLUS.icon());
         mapZoomOut.setGraphic(Glyph.MINUS.icon());
         mapFit.setGraphic(Glyph.FIT.icon());
@@ -69,7 +90,7 @@ final class MapController implements AutoCloseable {
     }
 
     void appearance(Preferences p) { surface.appearance(p); }
-    void focus() { if (selected == null) mapNewLogin.requestFocus(); else surface.requestFocus(); }
+    void focus() { if (selected == null) mapDemo.requestFocus(); else surface.requestFocus(); }
     void search() { mapSearch.requestFocus(); mapSearch.selectAll(); }
     void error(String text) { mapError.setText(text); show(mapError, true); }
 
@@ -78,7 +99,7 @@ final class MapController implements AutoCloseable {
         n.setVisible(value);
     }
 
-    private record Snapshot(MapDiagram diagram, Listing sidebar) {}
+    private record Snapshot(MapDiagram diagram, Listing sidebar, MapDiagram demo) {}
 
     void refresh(UUID preferred) {
         if (loading) return;
@@ -86,21 +107,12 @@ final class MapController implements AutoCloseable {
         mapSearch.clear();
         show(mapError, false);
         tasks.run(() -> new Snapshot(MapDiagram.arrange(service.accountMap(session)),
-                new Listing(List.of(), service.categories(session), false)), result -> {
-            diagram = result.diagram();
+                new Listing(List.of(), service.categories(session), false), MapDiagram.demo()), result -> {
             vault.mapLoaded(result.sidebar());
-            selected = null;
-            loss = false;
-            surface.display(diagram);
-            int n = diagram.order().size(), l = diagram.routes().size();
-            show(mapBlank, n == 0);
-            show(mapPanel, n > 0);
-            show(mapTools, n > 0);
-            mapCount.setText(count(n, "account") + "  ·  " + count(l, "link"));
-            busy(false);
-            select(preferred != null && diagram.points().containsKey(preferred)
-                    ? preferred : n == 0 ? null : diagram.order().getFirst(), false);
-            focus();
+            savedDiagram = result.diagram();
+            sample = result.demo();
+            demo = false;
+            display(savedDiagram, preferred);
         }, _ -> {
             busy(false);
             mapHost.setDisable(true);
@@ -112,10 +124,71 @@ final class MapController implements AutoCloseable {
         }, true);
     }
 
+    private void display(MapDiagram next, UUID preferred) {
+        mapSearch.clear();
+        diagram = next;
+        selected = null;
+        loss = false;
+        surface.display(diagram);
+        int n = diagram.order().size(), l = diagram.routes().size();
+        if (n == 0) {
+            if (expanded) expand();
+            focusMode = false;
+        }
+        show(mapBlank, n == 0);
+        show(mapPanel, n > 0 && !expanded);
+        show(mapTools, n > 0);
+        show(mapViews, n > 0);
+        show(mapExpand, n > 0);
+        show(mapOpen, !demo);
+        mapOpen.setDisable(demo);
+        show(mapNewLogin, !demo && n > 0);
+        show(mapNewLink, !demo && n > 0);
+        mapDemo.setText(demo ? "Exit demo" : "Try demo");
+        mapCount.setText((demo ? "Demo  ·  " : "") + count(n, "account") + "  ·  " + count(l, "link"));
+        busy(false);
+        select(preferred != null && diagram.points().containsKey(preferred)
+                ? preferred : n == 0 ? null : diagram.order().getFirst(), false);
+        focus();
+    }
+
+    @FXML private void demo() {
+        if (loading || sample == null) return;
+        if (!demo) savedSelection = selected;
+        demo = !demo;
+        focusMode = false;
+        display(demo ? sample : savedDiagram, demo ? null : savedSelection);
+    }
+
+    @FXML private void expand() {
+        expanded = !expanded;
+        show(mapPanel, !expanded);
+        mapExpand.setGraphic((expanded ? Glyph.COLLAPSE : Glyph.EXPAND).icon());
+        String text = expanded ? "Show details" : "Expand map";
+        mapExpand.setAccessibleText(text);
+        mapExpand.setTooltip(new Tooltip(text + "  ·  E"));
+        if (!expanded) Appearance.enter(mapPanel, vault.preferences().motion(), 10, 0);
+        surface.fit();
+        focus();
+    }
+
+    @FXML private void overview() { view(false); }
+    @FXML private void focusAccount() { view(true); }
+
+    private void view(boolean focus) {
+        if (focusMode == focus || loss || selected == null) return;
+        focusMode = focus;
+        render(false);
+        focus();
+    }
+
     private void busy(boolean value) {
+        mapDemo.setDisable(value);
+        mapViews.setDisable(value);
+        mapExpand.setDisable(value);
         loading = value;
-        mapNewLogin.setDisable(value);
-        mapNewLink.setDisable(value || diagram == null || diagram.order().size() < 2);
+        mapNewLogin.setDisable(value || demo);
+        mapNewLink.setDisable(value || demo || diagram == null || diagram.order().size() < 2);
         mapSearch.setDisable(value || diagram == null || diagram.order().isEmpty());
         mapPanel.setDisable(value);
         mapHost.setDisable(value);
@@ -146,18 +219,21 @@ final class MapController implements AutoCloseable {
     boolean escape() {
         if (loss) simulate();
         else if (!mapSearch.getText().isEmpty()) { mapSearch.clear(); focus(); }
+        else if (expanded) expand();
+        else if (focusMode) overview();
+        else if (demo) demo();
         else return false;
         return true;
     }
 
-    @FXML void newLogin() { if (!loading) vault.newMapLogin(); }
-    @FXML private void open() { if (selected != null && !loading) vault.openMapItem(selected); }
+    @FXML void newLogin() { if (!loading && !demo) vault.newMapLogin(); }
+    @FXML private void open() { if (selected != null && !loading && !demo) vault.openMapItem(selected); }
     @FXML private void zoomIn() { surface.zoom(1.2); }
     @FXML private void zoomOut() { surface.zoom(1 / 1.2); }
     @FXML private void fit() { surface.fit(); focus(); }
     @FXML private void simulate() {
         loss = !loss;
-        if (loss) { mapSearch.clear(); surface.fit(); }
+        if (loss) mapSearch.clear();
         render(false);
     }
 
@@ -170,7 +246,7 @@ final class MapController implements AutoCloseable {
     private void render(boolean center) {
         mode();
         if (selected == null) {
-            surface.mark(null, false, Map.of(), false);
+            surface.mark(null, false, List.of(), false, false);
             return;
         }
         var data = diagram.data();
@@ -187,14 +263,21 @@ final class MapController implements AutoCloseable {
         mapLoss.setText(loss ? "End simulation" : "Simulate loss");
         mapPanel.setVvalue(0);
         mapLinks.getChildren().clear();
-        var steps = new HashMap<UUID, Integer>();
+        mapOverview.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("active"), !focusMode || loss);
+        mapFocus.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("active"), focusMode && !loss);
+        mapViews.setDisable(loss);
+        mapFrame.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("loss"), loss);
+        List<Impact> paths = loss ? data.impact(selected) : List.of();
+        int direct = (int) paths.stream().filter(p -> p.steps() == 1).count();
+        mapFirstLabel.setText(loss ? "Direct" : "Incoming");
+        mapSecondLabel.setText(loss ? "Indirect" : "Outgoing");
+        mapFirstValue.setText(String.valueOf(loss ? direct : data.incoming(selected).size()));
+        mapSecondValue.setText(String.valueOf(loss ? paths.size() - direct : data.outgoing(selected).size()));
         if (loss) {
-            var paths = data.impact(selected);
             heading(count(paths.size(), "account") + " at risk");
             hint(paths.isEmpty() ? "No downstream links recorded." :
                     "These accounts may be affected. Other ways to sign in could still work.");
             for (var path : paths) {
-                steps.put(path.id(), path.steps());
                 String via = path.steps() == 1 ? "Direct" : "Via " + diagram.names().get(path.via().provider());
                 row(path.id(), path.via().kind() + "  ·  " + via, null);
             }
@@ -211,7 +294,7 @@ final class MapController implements AutoCloseable {
             if (!out.isEmpty()) heading("Provides access to");
             for (var link : out) row(link.account(), link.kind().toString(), link);
         }
-        surface.mark(selected, loss, steps, center);
+        surface.mark(selected, loss, paths, center, focusMode);
         Appearance.enter(mapLinks, vault.preferences().motion(), 0, 7);
     }
 
@@ -245,11 +328,13 @@ final class MapController implements AutoCloseable {
         go.setTooltip(new Tooltip(name + "  ·  " + detail));
         go.setMinWidth(0);
         go.setMaxWidth(Double.MAX_VALUE);
+        go.setOnMouseEntered(_ -> surface.hover(id));
+        go.setOnMouseExited(_ -> surface.hover(null));
         go.setOnAction(_ -> { select(id, true); focus(); });
         HBox.setHgrow(go, Priority.ALWAYS);
         var line = new HBox(3, go);
         line.setAlignment(Pos.CENTER_LEFT);
-        if (link != null) {
+        if (link != null && !demo) {
             var remove = new Button("", Glyph.CROSS.icon());
             remove.setAccessibleText("Remove " + detail + " link for " + name);
             remove.setTooltip(new Tooltip("Remove link"));
@@ -260,7 +345,7 @@ final class MapController implements AutoCloseable {
         mapLinks.getChildren().add(line);
     }
 
-    @FXML private void link() { editLink(null); }
+    @FXML private void link() { if (!demo) editLink(null); }
 
     private void editLink(Link link) {
         removal = link;
@@ -305,7 +390,7 @@ final class MapController implements AutoCloseable {
 
     @FXML private void saveLink() {
         Link link = chosen();
-        if (link == null || loading) return;
+        if (link == null || loading || demo) return;
         boolean adding = removal == null;
         linkSheet.setDisable(true);
         tasks.run(() -> {
@@ -326,6 +411,6 @@ final class MapController implements AutoCloseable {
     @Override public void close() {
         tasks.close();
         if (surface != null) surface.close();
-        diagram = null;
+        diagram = savedDiagram = sample = null;
     }
 }

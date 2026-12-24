@@ -17,7 +17,20 @@
     </HBox>
     <Label fx:id="mapError" styleClass="error" visible="false" managed="false" wrapText="true"/>
     <HBox VBox.vgrow="ALWAYS" minHeight="0" spacing="14">
-        <VBox styleClass="map-frame" HBox.hgrow="ALWAYS" minWidth="0">
+        <VBox fx:id="mapFrame" styleClass="map-frame" HBox.hgrow="ALWAYS" minWidth="0">
+            <HBox alignment="CENTER_LEFT" styleClass="map-strip" spacing="6">
+                <HBox fx:id="mapViews" alignment="CENTER_LEFT" styleClass="map-switch" spacing="2">
+                    <Button fx:id="mapOverview" text="Overview" onAction="#overview" minWidth="-Infinity"/>
+                    <Button fx:id="mapFocus" text="Focus" onAction="#focusAccount" minWidth="-Infinity">
+                        <tooltip><Tooltip text="Show only direct connections  ·  F"/></tooltip>
+                    </Button>
+                </HBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="mapDemo" text="Try demo" onAction="#demo" minWidth="-Infinity">
+                    <tooltip><Tooltip text="Explore a fictional map without changing your vault"/></tooltip>
+                </Button>
+                <Button fx:id="mapExpand" onAction="#expand" accessibleText="Expand map" minWidth="-Infinity"/>
+            </HBox>
             <StackPane fx:id="mapHost" VBox.vgrow="ALWAYS" minHeight="0" minWidth="0">
                 <VBox fx:id="mapBlank" spacing="12" alignment="CENTER" visible="false" managed="false" maxWidth="310" maxHeight="-Infinity">
                     <Label fx:id="mapBlankIcon" styleClass="map-blank-icon"/>
@@ -49,9 +62,21 @@
                         <Label fx:id="mapTitle" styleClass="subheading" wrapText="true" minWidth="0"/>
                         <Label fx:id="mapCategory" styleClass="muted,type-13"/>
                     </VBox>
+                    <Button fx:id="mapOpen" accessibleText="Open login" onAction="#open" styleClass="ghost" minWidth="-Infinity">
+                        <tooltip><Tooltip text="Open login  ·  Enter"/></tooltip>
+                    </Button>
                 </HBox>
                 <Label fx:id="mapSecurity" wrapText="true" styleClass="type-13"/>
-                <Button fx:id="mapOpen" text="Open login" onAction="#open" maxWidth="Infinity"/>
+                <HBox styleClass="map-metrics" alignment="CENTER_LEFT">
+                    <VBox spacing="4" HBox.hgrow="ALWAYS" prefWidth="94" minWidth="0">
+                        <Label fx:id="mapFirstValue" styleClass="map-number"/>
+                        <Label fx:id="mapFirstLabel" styleClass="muted,small"/>
+                    </VBox>
+                    <VBox spacing="4" HBox.hgrow="ALWAYS" prefWidth="94" minWidth="0">
+                        <Label fx:id="mapSecondValue" styleClass="map-number"/>
+                        <Label fx:id="mapSecondLabel" styleClass="muted,small"/>
+                    </VBox>
+                </HBox>
                 <Button fx:id="mapLoss" text="Simulate loss" onAction="#simulate" maxWidth="Infinity" styleClass="map-loss"/>
                 <VBox fx:id="mapLinks" spacing="5"/>
             </VBox>
