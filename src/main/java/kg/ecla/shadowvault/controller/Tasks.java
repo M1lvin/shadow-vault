@@ -40,6 +40,21 @@ final class Tasks implements AutoCloseable {
         return job::cancel;
     }
 
+    // If a queued login is cancelled before it starts, the service cannot wipe its inputs.
+    <T> Runnable sensitive(Callable<T> work, Consumer<T> success, Consumer<Exception> failure, char[]... inputs) {
+        var claimed = new java.util.concurrent.atomic.AtomicBoolean();
+        Runnable cancel = run(() -> {
+            if (!claimed.compareAndSet(false, true)) throw new java.util.concurrent.CancellationException();
+            try { return work.call(); }
+            finally { for (var input : inputs) java.util.Arrays.fill(input, '\0'); }
+        }, success, failure, true);
+        return () -> {
+            cancel.run();
+            if (claimed.compareAndSet(false, true))
+                for (var input : inputs) java.util.Arrays.fill(input, '\0');
+        };
+    }
+
     @Override
     public void close() {
         closed = true;
