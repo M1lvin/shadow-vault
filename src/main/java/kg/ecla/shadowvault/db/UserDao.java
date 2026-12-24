@@ -50,6 +50,15 @@ public final class UserDao {
         }
     }
 
+    // A substituted device envelope must never supply an unrelated key to existing records.
+    public void checkKey(Connection c, kg.ecla.shadowvault.security.Crypto crypto) throws SQLException {
+        try (var ps = c.prepareStatement("SELECT id, encrypted_login, crypto_version FROM vault_entries LIMIT 1");
+             var rows = ps.executeQuery()) {
+            if (rows.next()) crypto.authenticateLogin(java.util.UUID.fromString(rows.getString(1)),
+                    rows.getString(2), rows.getInt(3));
+        }
+    }
+
     public void attempts(Connection c, int failures, long until) throws SQLException {
         try (var ps = c.prepareStatement("""
                 UPDATE users SET failed_attempts = ?, locked_until_epoch_ms = ? WHERE id = 1
