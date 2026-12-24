@@ -92,6 +92,8 @@ EXE для Windows x64 и файл контрольной суммы досту�
 
 В локальной версии добавлены режим ближайших связей Focus, разворачивание карты, подсветка пути и демонстрация на вымышленных аккаунтах. Эти изменения не требуют новой схемы хранения.
 
-## 1.6.0 Capstone candidate, 24 December 2026
+## 1.6.0 Capstone, 24 December 2026
 
-Local Windows packaging, install and reinstall, automated checks, user documentation, rehearsal materials and the author's narrated walkthrough are complete. The Personal edition retains optional device factors. The Capstone edition requires a master password. Before submission, verify installation on a clean Windows account without Java, add the final video link and agree on the release version. Only publish with the owner's explicit authorization.
+The [Windows Capstone package](https://github.com/M1lvin/shadow-vault/releases/tag/v1.6.0) and [narrated walkthrough](https://drive.google.com/file/d/1zJJMmhB2APzLqL9qiEh7nimhDcFE4mkL/view?usp=drivesdk) use master-password sign-in. The Personal edition retains optional device factors. The original [v1.0.0 release](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0) remains available for the course checklist.
+
+The installer passed the Windows install and reinstall checks with bundled Java. A separate run on a clean Windows system without Java remains open. Confirm the submission version with the instructor.

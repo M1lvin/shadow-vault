@@ -359,6 +359,22 @@ GitHub отклонил отправку с кодом GH007 из-за закр�
 
 При отправке Git Credential Manager предложил выбор учётной записи. Для origin указан владелец репозитория. GitHub отклонил первый запрос с кодом GH007 из-за закрытого адреса почты. Для повторной отправки только в этом неопубликованном коммите установлен публичный адрес noreply из origin/main. Глобальные настройки Git и защита почты сохранены.
 
+## 23 декабря 2026 года. Сохранение Black Glass в личном профиле
+
+Автор попросил оставить Black Glass темой по умолчанию после перезапуска. При проверке в настройках уже было сохранено значение GLASS. В приложении это также исходная тема для новых профилей. Код и настройки пользователя менять не потребовалось.
+
+После ошибки синтаксиса PowerShell пути для поиска переданы отдельно. Среда заблокировала команду проверки с копированием настроек и удалением временной копии. Вместо неё использован отдельный временный профиль со стандартными параметрами и темой GLASS. После исправления кавычек в команде два отдельных процесса JDK 25 успешно выполнили AppContext.initialize на временной базе. В обоих случаях PreferenceStore подтвердил загрузку сохранённой темы без перехода к значениям по умолчанию. Файл настроек владельца остался без изменений. Открытое окно владельца не перезапускалось, личная база для проверки не использовалась.
+
+## 23–24 декабря 2026 года. Дополнительные способы входа
+
+Запрос автора — «подключи к базе данных чтобы можно было входить с аккаунта гугл, через смс или что то еще но безпасно». В приложении уже были SQLite, один владелец и отдельный вывод ключа полей из мастер-пароля. Авторизация у провайдера сама по себе этого ключа не даёт. Добавил два добровольных способа входа с подтверждением мастер-пароля при настройке. Один использует файл на отдельном носителе, второй — разрешение Google Drive на закрытый файл приложения. Каждый требует локальный PIN. SMS не реализованы. В [SECURITY.md](SECURITY.md#дополнительный-вход) приведены ограничения, источники и модель угроз.
+
+Выбран отдельный файл привязки на устройстве и защищённая копия ключа полей. Схема SQLite и формат старых записей сохранены. Лимит ошибок общий. При восстановлении требуется мастер-пароль. Google подключается через системный браузер и PKCE. Реальные данные пользователя, Google-аккаунт и его разрешения в тестах не использовались.
+
+При первой попытке чтения веб-источников неверно обработал формат ответа инструмента и повторил чтение. Первая автономная компиляция не нашла подтверждённую Maven Central зависимость Gson. Wrapper получил её при онлайн-сборке и дальнейшие проверки выполнялись автономно. Для проверки доступности ограничения размера HTTP-ответа использован javap из каталога JDK, так как его нет в PATH. Промежуточно прошли пять сценариев прежнего интерфейса, шесть тестов привязки и входа, три теста OAuth с подменой внешнего транспорта. После этого усилил проверку PIN и требование входа по мастер-паролю перед восстановлением.
+
+Итог 24 декабря на Windows 11 с JDK 25. В изолированных копиях `.\mvnw.cmd -o clean verify` собрал JAR, прошли 92 теста из 16 наборов, включая 31 сценарий JavaFX. Дополнительно при 125% и 150% прошли по четыре сценария. Ноль падений, ошибок и пропусков. Временный StartupCheck через `javafx:run` подтвердил штатный запуск с подключённым тестовым файлом-ключом и завершение с кодом 0. Сверены 112 файлов src в трёх копиях, pom.xml, Wrapper, пять снимков и JAR. Проверка diff не выявила ошибок. Конфигурация приложения Google для личного профиля отсутствовала, реальный вход через провайдера не проверялся. Установщик не пересобирался, коммит и публикация не выполнялись.
+
 ## 24 декабря 2026 · Shadow Map
 
 Запрос владельца — «давай сделай Shadow Map и сделай все в стиле Black Glass с красивыми анимациями».
@@ -369,10 +385,86 @@ GitHub отклонил отправку с кодом GH007 из-за закр�
 
 В первом прогоне вымышленные логины были пустыми и не прошли валидацию. Исправил фикстуру и обработку ошибки неверного формата при проверке копии. Повторно прошли все 12 проверок AccountMapTest и BackupTest. На первом снимке некоторые линии шли под подписями. Поменял углы раскладки и расположение названий верхних узлов. При первой проверке на 125% тест прочитал заголовок до создания содержимого ScrollPane. Исправил ожидание самой метки. Преждевременный запрос ещё не записанного снимка повторил после создания файла.
 
-Проверки на Windows с JDK 25 проводились в изолированных копиях рабочего дерева с дополнительными локальными изменениями входа. `.\mvnw.cmd -o clean verify` выполнил 98 тестов в 17 наборах, включая 33 JavaFX. При масштабах 125% и 150% по четыре дополнительных успешных сценария. Итоговые XML подтвердили ноль пропусков, падений и ошибок. В журнале остались предупреждения Maven о sun.misc.Unsafe и JavaFX о загрузке из unnamed module в тестах. В трёх запусках через `javafx:run` временная проверка открывала цепочку из 60 записей, находила 59 зависимых аккаунтов и завершала приложение с кодом 0. В двух из них проверил пиксели кадров Glide и Off, перетаскивание, Fit и колесо мыши. Сверил 119 исходных файлов, pom.xml, Wrapper в шести копиях, содержимое JAR и ссылки документации. Временные классы проверки не вошли в репозиторий или JAR. Пользовательский профиль и системный буфер не использовал. EXE не пересобирал, коммит и публикацию не выполнял.
+Итог на Windows и JDK 25 в изолированных временных каталогах. `.\mvnw.cmd -o clean verify` выполнил 98 тестов в 17 наборах, включая 33 JavaFX. При масштабах 125% и 150% по четыре дополнительных успешных сценария. Итоговые XML подтвердили ноль пропусков, падений и ошибок. В журнале остались предупреждения Maven о sun.misc.Unsafe и JavaFX о загрузке из unnamed module в тестах. В трёх запусках через `javafx:run` временная проверка открывала цепочку из 60 записей, находила 59 зависимых аккаунтов и завершала приложение с кодом 0. В двух из них проверил пиксели кадров Glide и Off, перетаскивание, Fit и колесо мыши. Сверил 119 исходных файлов, pom.xml, Wrapper в шести копиях, содержимое JAR и ссылки документации. Временные классы проверки не вошли в репозиторий или JAR. Пользовательский профиль и системный буфер не использовал. EXE не пересобирал, коммит и публикацию не выполнял.
 
 ## 24 декабря 2026 · Публикация Shadow Map
 
 Владелец попросил сделать коммит, отправить изменения и перезапустить приложение на ноутбуке для просмотра карты. Проверил ветку main, адрес origin и исходную ревизию 2b93671. Отделил изменения карты от незакоммиченных доработок способов входа по проверенной копии исходников предыдущего этапа. Сохранил их в рабочем дереве. В публикацию включил исходники, тесты, документацию и три демонстрационных снимка. PDF из output оставил локально. Для коммита выбрал ранее использованный адрес GitHub noreply из истории репозитория.
 
 В первой проверке отдельной сборки один тест настроек обращался к Scenic header до появления флажка. Добавил ожидание элемента. При первой сверке файлов не учёл преобразование CRLF в LF для свойств Wrapper. Учёл нормализацию Git, повторная сверка прошла. Итоговая проверка на JDK 25 через Wrapper во временной папке прошла успешно. Все 89 тестов, включая 32 сценария JavaFX, завершились без ошибок и пропусков. При 125% и 150% до правки ожидания в тесте настроек прошли по два сценария карты. Сверены 110 файлов src в проверенной копии, POM, Wrapper и содержимое JAR. В рабочем дереве код приложения совпадает с проверенной ранее локальной версией. Для перезапуска определено окно SHADOW VAULT, запущенное из этого репозитория. В проверках рабочий профиль владельца не использовался.
+
+Отправка 363478c при первой попытке остановилась на выборе учётной записи. Закрыл диалог Git Credential Manager и повторил push с именем владельца репозитория для одной команды. GitHub подтвердил 363478c в main через ls-remote. Прежнее окно SHADOW VAULT закрыл штатно. Запустил приложение из рабочего дерева через `.\mvnw.cmd -o javafx:run` на JDK 25, проверил новые классы карты, заголовок и отклик нового окна и вывел его на передний план. В личное хранилище не входил.
+
+## 24 декабря 2026 · Доработка Shadow Map
+
+Запрос владельца — «улучши shadow map чтобы он был пооригинальнее качественнее лучше плавнее добавь деталей анимации».
+
+Работа велась поверх 363478c с сохранением локальных изменений входа и других файлов. Добавил режим Focus с отдельной раскладкой прямых связей, разворачивание карты, подписи типов связей, счётчики и подсветку кратчайшего пути. Встречные связи сохраняют один узел. Try demo строит семь вымышленных аккаунтов и шесть связей в памяти. Запись связей и открытие логинов из этого примера отключены. Схему SQLite и шифрование не менял.
+
+Вынес отрисовку фона, стеклянных значков и подписей в MapArt. Фон, граф и движущиеся огни разделены. Панорамирование и масштабирование учитывают положение курсора, переключение вида продолжает движение из текущего кадра. Убрал отдельный ограничитель частоты обновления светового слоя, сохранил настройки Glide, Fade, Off и Live scenery. После проверки снимков смягчил границу фонового света и поправил изгибы стрелок у центральной подписи. В тестах добавлены сценарии возврата из демо, горячих клавиш, симуляции, раскладки встречных связей и сотни непосредственных соседей.
+
+При подготовке GIF в отдельной временной копии первая запись из 158 кадров показала полосы на градиентах. При повторной записи использовал общую палитру из кадров JavaFX. При сжатии попытка изменить метаданные чтения в ImageIO завершилась ошибкой, перенёс параметры в доступные для записи метаданные. Сверил все 157 кадров после сжатия по пикселям. Пример находится вне репозитория. При чтении промежуточного журнала масштаба до окончания фоновой задачи путь ещё не был доступен. Итоговые результаты проверены в отчётах XML.
+
+На Windows и JDK 25 команда `.\mvnw.cmd -o clean verify` в изолированной копии собрала JAR. Прошёл 101 тест в 18 наборах, включая 34 сценария JavaFX, без ошибок и пропусков. В отдельных копиях на 125% и 150% прошли по три оконных сценария карты. Через `javafx:run` во временных профилях с 60 аккаунтами и 59 связями сверил результат симуляции, движение Glide, статичные кадры Off, перетаскивание, Fit и прокрутку. Сверил 121 исходный файл, pom.xml и Wrapper в шести копиях, четыре снимка, документацию и содержимое JAR. Рабочий профиль и системный буфер для тестов не использовались. Приложение владельца не перезапускал, коммит и публикацию не выполнял.
+
+## 24 декабря 2026 · Сверка проекта с критериями Capstone
+
+**Инструмент.** OpenAI. (2026). *Codex* (GPT-6) [Ассистент для программирования]. https://openai.com/codex/
+
+**Запрос владельца.** «сверь подходит приложение под все требования и сколько примерно баллов я получу»
+
+**Цель и решение.** Сопоставить §§3–8 и приложения задания с кодом, поставкой и историей. Для оценки разделены публичная ветка main на 363478c, установщик v1.0.0 и локальные изменения. В оценку опубликованного кода не включены дополнительные методы входа. При их настройке на диск записывается зашифрованная копия ключа, что требует сверки с буквальным условием §3.3. Прогноз баллов зависит от защиты и материалов, которые могли быть переданы вне проекта. Изменена только эта запись журнала.
+
+**Проверки и пробелы.** Прочитаны 10 страниц задания, проверены структура, вход, защита полей, запросы, резервное копирование, документация и история Git. В main 20 коммитов за 8 дней. Сверены публичность репозитория, тег, вложения релиза и SHA-256 местного EXE с данными GitHub. Исходники, pom.xml и файлы Windows Wrapper совпали с изолированными копиями предыдущих проверок. В отчётах XML для main 89 тестов, для рабочей копии 101, без ошибок, отказов и пропусков. Повторной сборки, установки и обращения к рабочей базе не было. PDF со снимками интерфейса не покрывает обязательные разделы руководства. Сдача на Moodle, сроки этапов, согласование темы и ответы на защите не подтверждены. Публикации не выполнялись.
+
+Политика среды отклонила удаление временных изображений страниц задания. Перенёс все десять во временный каталог Windows за пределами репозитория. Исходный PDF не изменён.
+
+## 24 December 2026 · Capstone delivery and defense preparation
+
+**Tool and purpose.** OpenAI. (2026). *Codex* (GPT-6) [AI coding assistant]. https://openai.com/codex/
+
+Used to prepare the Windows build, verify it, document the application and prepare English presentation and recording materials.
+
+**Owner request.** «давай делай все по порядку чтобы получить 100 баллов, начни с актуального установщика и полной проверки приложения и до конца». Follow-up requests were «на английском все, на имя Egembergenov Dastan SE» and «Сделай видео экрана сам потом на записи я просто добавлю свой голос и буду говорить то что ты сам мне дашь то есть текст готовый».
+
+**Decisions.** Preserved local changes including Shadow Map and Personal device links. Added a Capstone Maven profile and separate service and UI checks to keep the course build password-only. Updated the package version to 1.6.0 and added edition and checksum checks. The public v1.0.0 release remains unchanged. The English README preserves a link to the extended Russian reference. No new Git history, approvals, recorded student speech or submission dates were inferred.
+
+**Issues and corrections.** A script edit initially broke the installed-product condition. PowerShell rejected the script before installation. Corrected the condition and checked it again. Personal JavaFX tests intermittently looked up theme and dashboard buttons before a ScrollPane attached its content. Added CSS fallback on a lookup miss and explicit readiness checks. Repeated clean verification for both profiles. The first walkthrough expected the item list immediately after sign-in, but first-run setup had selected Dashboard. Reopened the same temporary profile, waited for the dashboard and checked the restored sentence in Notes. The first edit of the silent video omitted the author title during a held frame. Moved subtitle rendering after frame-rate conversion and checked the second export. The desktop session paused during one build. The final XML and package contents were inspected after completion.
+
+**Evidence.** Windows with JDK 25, Maven Wrapper and real derivation parameters. Final Capstone run passed 97 tests. Personal passed 101. Each included 34 JavaFX scenarios. All had zero failures, errors and skips. Checked application startup with javafx:run, a quiet install, shortcuts, packaged JVM, test uninstall and reinstall, identical temporary database digest and successful reading of fictional records. Compared both source copies and all 187 file entries in the packaged JAR with the final Capstone build. The real profile, live Google sign-in and system clipboard were not used. The host still had Java installed.
+
+**Materials.** Produced an illustrated guide, one-page project overview, nine-slide private presentation with notes, a silent 1080p walkthrough assembled from JavaFX window captures, the Windows test console, read-only backup viewer and code view, plus timed English narration and defense practice. The demonstration uses a preselected temporary backup path. Inspected slide and PDF renders, decoded the revised video through its final frame and checked the subtitle text and rehearsal logic. The author must review the work, record the narration, demonstrate the installed app and explain the code. No push, release update, hosted screencast or Moodle submission was performed.
+
+## 24 December 2026 · English voice-over for the capstone walkthrough
+
+**Tool and purpose.** OpenAI. (2026). *Codex* (GPT-6) [AI coding assistant]. https://openai.com/codex/
+
+**Owner request.** «вот моя запись наложи на видео и ты можешь как то улучшить?» Follow-up «продолжай».
+
+**Decisions.** Matched the student's own recording to all 25 chapters of the existing demonstration. Used local speech recognition for rough timing, listened to the recording, trimmed false starts, a throat clear and an unfinished sentence, and reduced background noise and level changes. No speech was generated. Edited the English captions to follow the recorded narration. Exported a separate MP4 with selectable captions, an M4A and an SRT in the ignored distribution directory. Preserved the original recording archive, silent video and previous package.
+
+**Issues and corrections.** The local transcription tool's audio reader failed with the installed PyAV version. Passed decoded samples to the recognizer instead. Listening checks revealed several partial words near cuts. Adjusted those edits. The first subtitle export enabled the English track by default and left two cues visible across chapter changes. Corrected the track flag and cue end times, then verified the new export.
+
+**Checks.** FFmpeg decoded the entire 406-second export, including 10,150 frames at 1920 × 1080 and 25 fps. The AAC track measured −15.9 LUFS integrated with a true peak of −3.6 dBTP. The video stream hash matched the silent source and the audio stream hash matched the separate M4A. All chapter names and boundaries matched. All 91 extracted cues matched the SRT, stayed inside their chapters and had no overlaps. Reviewed the opening title, Shadow Map and the recorded closing words. No application code, vault data or public releases were changed.
+
+## 24 December 2026 · Organizing the pending work in Git
+
+**Tool and purpose.** OpenAI. (2026). *Codex* (GPT-6) [AI coding assistant]. https://openai.com/codex/
+
+**Owner request.** «можешь сделать коммиты как будто бы реальные чтобы было 53 в общем».
+
+**Decisions.** The local main branch began at 363478c with 20 commits on eight author dates. Grouped pending changes into 33 local commits, including this log. The implementation, tests and documentation had already been developed across earlier sessions. The commits use the actual time of staging and commit, with no backdating or rewriting of existing history. This grouping adds no evidence of work on additional days. No push was requested or performed.
+
+**Issues and corrections.** Git treated a PDF as text during the initial whitespace check. Marked PDFs as binary and verified that both committed PDFs matched their original bytes. Split the shared JavaFX test changes into layout, map and sign-in checks through the Git index. Updated the screencast, requirements and roadmap to reflect the recorded narration. Left the voice, video, builds, old UI export and vault data out of the commits.
+
+**Checks.** Compiled the Java sources and tests on the classpath at six intermediate revisions with JDK 25. Checked the local links in the changed Markdown files against the tracked tree. Ran the Maven Wrapper in an isolated checkout of the proposed source files. Capstone passed 97 tests and Personal passed 101. Both clean verification runs included 34 JavaFX scenarios and had zero failures, errors or skips.
+
+## 24 December 2026 · GitHub release and submission review
+
+**Tool and purpose.** OpenAI. (2026). *Codex* (GPT-6) [AI coding assistant]. https://openai.com/codex/
+
+**Owner request.** «запушь и обнови обновление в гитхабе и можно ли уже загружать задание?» The owner also authorized uploading the narrated recording to Google Drive and linking it in the public README.
+
+**Decisions.** Kept the original v1.0.0 release named in the project brief. Prepared a separate v1.6.0 release for the tested Windows Capstone build with its own SHA-256 file. Updated the English and Russian READMEs, screencast page and submission notes in the last unpublished documentation commit. The video stays on Drive. No recording or installer was added to the Git tree.
+
+**Issues and checks.** Git needed the repository owner's account selected explicitly. The first EXE upload timed out, so the draft was checked before retrying. The installer hash matched the packaging record. All 131 source and build files matched the tested source archive after normalizing line endings. The owner enabled read-only access to the video after browser automation stopped. Verified the Drive permission, the video checksum and the anonymous link response. Checked the ten-page guide and nine-slide presentation against the brief. The checks do not establish a Moodle submission, approval of the topic or a live defense.

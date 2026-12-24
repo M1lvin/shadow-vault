@@ -4,7 +4,9 @@
 
 Capstone 1.6.0, Windows x64, 1920 × 1080, 6 minutes 46 seconds
 
-The author recorded the English voice-over. The narrated MP4 and its optional English captions are available locally in `dist/Shadow-Vault-Narrated/`. The video has no public link yet. The app windows use a temporary profile with fictional data. The installation segment shows a real quiet install via PowerShell. The walkthrough uses timed JavaFX window captures and a preselected test backup path. The viewer queries that backup in read-only mode.
+[Watch the English screencast on Google Drive](https://drive.google.com/file/d/1zJJMmhB2APzLqL9qiEh7nimhDcFE4mkL/view?usp=drivesdk) · [Get the demonstrated Windows installer](https://github.com/M1lvin/shadow-vault/releases/tag/v1.6.0)
+
+The author recorded the English voice-over. The MP4 includes optional English captions. The app windows use a temporary profile with fictional data. The installation segment shows a real quiet install via PowerShell. The walkthrough uses timed JavaFX window captures and a preselected test backup path. The viewer queries that backup in read-only mode.
 
 ## English rehearsal script
 
