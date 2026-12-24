@@ -1,13 +1,22 @@
 #Requires -Version 7.0
 [CmdletBinding()]
 param(
-    [string] $Installer = 'dist/windows-x64/SHADOW VAULT-1.0.0.exe',
+    [string] $Installer = 'dist/windows-x64/SHADOW VAULT-1.6.0.exe',
+    [ValidateSet('personal', 'capstone')]
+    [string] $ExpectedEdition,
     [string] $JdkHome = $env:JAVA_HOME
 )
 
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows -or -not $JdkHome) { throw 'Use Windows with a JDK for compiling the test fixture.' }
 $artifact = (Resolve-Path -LiteralPath $Installer).Path
+if (Test-Path -LiteralPath "$artifact.sha256") {
+    $digest = ((Get-Content -LiteralPath "$artifact.sha256" -Raw).Trim() -split '\s+')[0]
+    if ($digest -ne (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash) {
+        throw 'Installer SHA-256 mismatch.'
+    }
+    Write-Host 'Installer SHA-256 matches the supplied checksum.'
+}
 $javac = Join-Path (Resolve-Path -LiteralPath $JdkHome).Path 'bin/javac.exe'
 $system32 = Join-Path $env:SystemRoot 'System32'
 $installRoot = Join-Path $env:LOCALAPPDATA 'SHADOW VAULT'
@@ -56,6 +65,7 @@ function Invoke-TestCommand([string] $Executable, [string[]] $Arguments, [switch
 }
 
 function Install-TestProduct([string] $LogName) {
+    Write-Host ("Running {0} /quiet /norestart" -f (Split-Path -Leaf $artifact))
     Invoke-TestCommand $artifact @('/quiet', '/norestart', '/log', (Join-Path $work $LogName))
     $products = @(Find-TestProduct)
     if ($products.Count -ne 1 -or $products[0].Publisher -ne 'SHADOW VAULT' -or
@@ -63,10 +73,13 @@ function Install-TestProduct([string] $LogName) {
         $products[0].PSChildName -notmatch '^\{[0-9a-fA-F-]{36}\}$' -or -not (Test-Path -LiteralPath $launcher)) {
         throw "Could not identify the installed test product. See $work."
     }
-    $products[0].PSChildName
+    $productId = $products[0].PSChildName
+    Write-Host "Windows registered SHADOW VAULT $($products[0].DisplayVersion)."
+    $productId
 }
 
 function Uninstall-TestProduct([string] $Product, [string] $LogName) {
+    Write-Host 'Removing the test installation.'
     Invoke-TestCommand (Join-Path $system32 'msiexec.exe') @('/x', $Product, '/quiet', '/norestart', '/log',
         (Join-Path $work $LogName))
     if (@(Find-TestProduct).Count -ne 0 -or (Test-Path -LiteralPath $launcher)) {
@@ -81,6 +94,19 @@ function Assert-TestShortcuts {
             throw "Missing or incorrect shortcut $link."
         }
     }
+}
+
+function Assert-TestEdition {
+    if (-not $ExpectedEdition) { return }
+    $jars = @(Get-ChildItem -LiteralPath (Join-Path $installRoot 'app') -Filter 'shadow-vault-*.jar' -File)
+    if ($jars.Count -ne 1) { throw 'Could not identify the installed application JAR.' }
+    $archive = [IO.Compression.ZipFile]::OpenRead($jars[0].FullName)
+    try {
+        $reader = [IO.StreamReader]::new($archive.GetEntry('kg/ecla/shadowvault/service/edition.txt').Open())
+        try { $edition = $reader.ReadToEnd().Trim() } finally { $reader.Dispose() }
+        if ($edition -cne $ExpectedEdition) { throw 'Unexpected installed edition.' }
+    } finally { $archive.Dispose() }
+    Write-Host "Installed edition verified ($edition). Both shortcuts target the launcher."
 }
 
 function Test-InstalledWindow {
@@ -127,6 +153,7 @@ $product = $null
 try {
     $product = Install-TestProduct 'install.log'
     Assert-TestShortcuts
+    Assert-TestEdition
     Test-InstalledWindow
 
     $java = Join-Path $installRoot 'runtime/bin/java.exe'
@@ -144,6 +171,7 @@ try {
 
     $product = Install-TestProduct 'reinstall.log'
     Assert-TestShortcuts
+    Assert-TestEdition
     Test-InstalledWindow
     if ((Get-FileHash -LiteralPath $fixtureDb -Algorithm SHA256).Hash -ne $before) {
         throw 'The fixture database changed during reinstall.'
