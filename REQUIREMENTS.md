@@ -89,6 +89,18 @@
 
 По запросу автора добавлена основная чёрная тема со стеклянными панелями. PreferenceStoreTest проверяет сохранение старого выбора. FxScenarioIT проверяет отрисовку диска сейфа, расположение быстрых переходов, сохранение ширины панелей, создание и отмену черновика с пустого Dashboard, отмену предпросмотра, отключение фона и анимаций, перезапуск и крупный текст. Форматы данных и имена существующих тем сохранены.
 
+## Дополнительный вход в локальное хранилище
+
+Автор попросил безопасный вход через Google, SMS или другой способ. Реализованы вход через Google Drive с PIN и автономный файл-ключ с PIN. Обычной регистрации и входа достаточно для работы без сети. Хранилище остаётся однопользовательским. Подключение дополнительных способов входа сохраняет текущую версию схемы SQLite. SMS не внедрены. Проверки сосредоточены в UnlockMethodsTest, GoogleDriveFactorTest и FxScenarioIT. Для Google автоматические тесты используют имитацию провайдера, реальный аккаунт требует отдельной проверки с клиентом OAuth Desktop.
+
 ## Карта аккаунтов
 
 Дополнение по запросу автора. Из открытого хранилища можно перейти к карте логинов, добавить или удалить направленную связь входа либо восстановления и посмотреть возможные последствия потери доступа. Граф обходит зависимости в ширину, учитывает каждую запись один раз и исключает исходный аккаунт при цикле. Проверки находятся в `AccountMapTest` и `FxScenarioIT`. Карта не меняет обязательные требования курса.
+
+Второй проход по карте добавляет визуальные детали Black Glass и плавное переключение Overview и Focus. Данные деморежима остаются в памяти и не передаются в DAO. Проверяемые сценарии включают пустой профиль, возврат из деморежима, двусторонние связи и карту с сотней соседей.
+
+## Capstone submission status, 24 December 2026
+
+The 1.6.0 Capstone build uses master-password sign-in only. The public v1.0.0 installer is older. See the [project overview](docs/capstone/Project-Overview.pdf), [ten-page guide](docs/capstone/Shadow-Vault-User-Guide.pdf), [recording script](docs/capstone/Screencast.md) and [verification notes](TESTING.md). A private nine-slide presentation, a 1080p walkthrough with the student's own narration, English captions and rehearsal materials are available to the author separately. The overview describes the current implementation. It is not evidence of submission at M1.
+
+Outstanding evidence includes a clean Windows host without Java, a hosted video link, agreement on the submission release, instructor approval and milestone dates, Moodle submission and a live defense. On the review date the public history contained 20 commits across eight days. The rubric requests at least 30 meaningful commits across ten days starting by M1.

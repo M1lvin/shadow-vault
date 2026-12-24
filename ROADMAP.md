@@ -82,6 +82,16 @@ EXE для Windows x64 и файл контрольной суммы досту�
 
 Новый профиль открывается в чёрной теме. В выборе оформления десять вариантов. На [экране входа](docs/screenshots/glass-unlock.png) форма расположена по центру под диском сейфа. В [рабочем окне](docs/screenshots/glass-items.png) быстрые переходы собраны в сетку, а ширина карточки и положение полей зависят от доступного места. Фон и анимацию можно отключить. В [пустом Dashboard](docs/screenshots/glass-empty.png) можно открыть черновик первой записи.
 
+## Вход с подтверждением на устройстве
+
+В исходниках доступны два дополнительных способа входа для существующего владельца SQLite. Файл-ключ и PIN работают без сети. Google и PIN требуют клиента OAuth Desktop и доступа к закрытым данным приложения на Drive. Привязка хранится отдельно от базы. Смена и удаление способа требуют мастер-пароля. Подключение конкретного аккаунта владельца и SMS в этот этап не входят.
+
 ## Shadow Map
 
 В исходниках появился локальный граф зависимостей аккаунтов с двумя типами связей и симуляцией потери доступа. Новая версия поддерживает копии схем 1 и 2. Первая запись связи требует новой версии для следующих запусков. Экран не входит в ранее опубликованный установщик v1.0.0.
+
+В локальной версии добавлены режим ближайших связей Focus, разворачивание карты, подсветка пути и демонстрация на вымышленных аккаунтах. Эти изменения не требуют новой схемы хранения.
+
+## 1.6.0 Capstone candidate, 24 December 2026
+
+Local Windows packaging, install and reinstall, automated checks, user documentation, rehearsal materials and the author's narrated walkthrough are complete. The Personal edition retains optional device factors. The Capstone edition requires a master password. Before submission, verify installation on a clean Windows account without Java, add the final video link and agree on the release version. Only publish with the owner's explicit authorization.
