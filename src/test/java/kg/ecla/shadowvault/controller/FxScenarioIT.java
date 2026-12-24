@@ -273,10 +273,12 @@ class FxScenarioIT {
         press("shadowMap");
         until("account map", () -> node("mapCount") != null && label("mapCount").equals("7 accounts  ·  5 links"));
         assertEquals("Primary mail", fx(() -> label("mapTitle")));
+        TimeUnit.MILLISECONDS.sleep(230);
         snapshot("map");
         press("mapLoss");
         assertTrue(fx(() -> node("mapLinks").lookupAll(".label").stream()
                 .anyMatch(n -> "5 accounts at risk".equals(((Label) n).getText()))));
+        TimeUnit.MILLISECONDS.sleep(850);
         snapshot("map-loss");
         key("mapSurface", KeyCode.ESCAPE);
         assertFalse(fx(() -> node("mapMode").isVisible()));
@@ -306,6 +308,47 @@ class FxScenarioIT {
         snapshot("map-compact");
         key("mapSurface", KeyCode.L, true);
         until("lock closes map", () -> node("submit") != null && node("mapSurface") == null);
+    }
+
+    @Test void shadowMapDemoFocusAndExpansionAreReadOnly() throws Exception {
+        prepareSignIn();
+        open();
+        signIn();
+        press("shadowMap");
+        until("empty map", () -> node("mapBlank") != null && node("mapBlank").isVisible());
+        press("mapDemo");
+        assertEquals("Demo  ·  7 accounts  ·  6 links", fx(() -> label("mapCount")));
+        assertTrue(fx(() -> !node("mapOpen").isVisible() && node("mapNewLink").isDisabled()
+                && node("mapNewLogin").isDisabled()));
+        assertEquals("1", fx(() -> label("mapFirstValue")));
+        assertEquals("3", fx(() -> label("mapSecondValue")));
+        press("mapFocus");
+        TimeUnit.MILLISECONDS.sleep(240);
+        snapshot("map-focus");
+        key("mapSurface", KeyCode.E);
+        assertFalse(fx(() -> node("mapPanel").isVisible()));
+        key("mapSurface", KeyCode.ESCAPE);
+        assertTrue(fx(() -> node("mapPanel").isVisible()));
+        press("mapLoss");
+        assertEquals("3", fx(() -> label("mapFirstValue")));
+        assertEquals("2", fx(() -> label("mapSecondValue")));
+        assertTrue(fx(() -> node("mapFocus").isDisabled()));
+        key("mapSurface", KeyCode.ESCAPE);
+        key("mapSurface", KeyCode.F);
+        type("mapSearch", "Studio");
+        assertEquals("Studio", fx(() -> label("mapTitle")));
+        assertEquals("1", fx(() -> label("mapFirstValue")));
+        assertEquals("1", fx(() -> label("mapSecondValue")));
+        key("mapSurface", KeyCode.ENTER);
+        key("mapSurface", KeyCode.N, true);
+        assertNull(fx(() -> node("editor")));
+        assertNull(fx(() -> node("detailsHeading")));
+        press("mapDemo");
+        assertTrue(fx(() -> node("mapBlank").isVisible()));
+        assertEquals("0 accounts  ·  0 links", fx(() -> label("mapCount")));
+        press("shadowMap");
+        until("empty after reload", () -> !node("mapDemo").isDisabled() && node("mapBlank").isVisible());
+        assertEquals("0 accounts  ·  0 links", fx(() -> label("mapCount")));
     }
 
     @Test void shadowMapStartsEmptyAndOpensEditor() throws Exception {
