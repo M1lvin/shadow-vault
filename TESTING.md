@@ -4,14 +4,17 @@
 
 ## Автоматические проверки
 
-В PowerShell из корня проекта запустите `.\mvnw.cmd clean verify`. Нужен графический сеанс, отдельный JavaFX SDK не требуется. 24 декабря 2026 года на Windows 11 команда собрала `target/shadow-vault-0.1.0-SNAPSHOT.jar`. Проверка шла в отдельной копии рабочего дерева с теми же исходниками и Wrapper. В журнале Maven 89 тестов, 0 ошибок, 0 падений, 0 пропусков.
+В PowerShell из корня проекта запустите `.\mvnw.cmd clean verify`. Нужен графический сеанс, отдельный JavaFX SDK не требуется. 24 декабря 2026 года на Windows 11 команда собрала `target/shadow-vault-0.1.0-SNAPSHOT.jar`. Проверка шла в отдельной копии рабочего дерева с теми же исходниками и Wrapper. В журнале Maven 101 тест, 0 ошибок, 0 падений, 0 пропусков.
 
 | Набор | Число | Что проверяется |
 | --- | --- | --- |
+| [MapDiagramTest](src/test/java/kg/ecla/shadowvault/controller/MapDiagramTest.java) | 2 | Раскладка Focus, взаимные связи, повторяющиеся имена, 100 соседей и изолированный аккаунт. |
 | [AccountMapTest](src/test/java/kg/ecla/shadowvault/AccountMapTest.java) | 4 | Направление, циклы, одинаковая длина зашифрованных связей, сохранение после переименования, удаление, откат, повреждение, смена сессии и восстановление обеих версий. |
+| [UnlockMethodsTest](src/test/java/kg/ecla/shadowvault/UnlockMethodsTest.java) | 5 | Привязка и отключение по мастер-паролю, неверный PIN и носитель, чужая база, повреждение, восстановление в чистом профиле, общий лимит, отмена входа и чтение ранее зашифрованной записи. |
+| [GoogleDriveFactorTest](src/test/java/kg/ecla/shadowvault/service/GoogleDriveFactorTest.java) | 3 | Локальный приём кода, PKCE, проверка state и отказа, допустимый scope, структура отправляемого файла и ограничения конфигурации. Внешний транспорт заменён. |
 | [SecurityTest](src/test/java/kg/ecla/shadowvault/SecurityTest.java) | 2 | PBKDF2, формат и разные соли, пробелы в пароле, UTF-8 и пустые поля, новые IV, ошибочные ключ, тег, Base64, версия, UUID и колонка. |
 | [VaultTest](src/test/java/kg/ecla/shadowvault/VaultTest.java) | 18 | Вход, версия схемы, CRUD, шифрование и повторное открытие. Поиск по кириллице и эквивалентным формам Unicode. Отказ при исчезновении базы и при существующем файле нулевой длины. Категории, LEFT JOIN, отказ старой сессии. Точное сравнение паролей без изменения Unicode, регистра и пробелов, пересчёт после записи и удаления, исключение NOTE и отказ при испорченном шифротексте. |
-| [FxScenarioIT](src/test/java/kg/ecla/shadowvault/controller/FxScenarioIT.java) | 32 | Shadow Map, пустая база, одноимённые записи, симуляция потери доступа, настоящие Stage и FXML, предпросмотр Black Glass, фон и размеры текста, отмена первой записи, интерактивный тур и подсветка элементов, вход, показ мастер-пароля и скрытие, Caps Lock, переход при входе, восстановление с экрана входа, блокировка и выход, редактирование и фильтры, категории, заметки, отчёт, генератор, опциональный системный буфер, создание копии и восстановление через подтверждение, пропуск выбора темы, четыре шага при ручном запуске, повторный вход, темы, Dashboard, редактор раскладки, предпросмотр, отмена, повтор и повторное сохранение после ошибки, избранное, оформление и порядок категорий, пробная строка, значки и метки, быстрый выбор длины, обратный отсчёт, быстрые действия в списке, избранном и недавних записях, проверка открытия сайта через адаптер, таймеры и сворачивание. |
+| [FxScenarioIT](src/test/java/kg/ecla/shadowvault/controller/FxScenarioIT.java) | 34 | Shadow Map, возврат из деморежима, разворот карты, пустая база, одноимённые записи, симуляция потери доступа, привязка файла-ключа, отключение и вход с PIN после перезапуска. Настоящие Stage и FXML, предпросмотр Black Glass, фон и размеры текста, отмена первой записи, интерактивный тур и подсветка элементов, вход, показ мастер-пароля и скрытие, Caps Lock, переход при входе, восстановление с экрана входа, блокировка и выход, редактирование и фильтры, категории, заметки, отчёт, генератор, опциональный системный буфер, создание копии и восстановление через подтверждение, пропуск выбора темы, четыре шага при ручном запуске, повторный вход, темы, Dashboard, редактор раскладки, предпросмотр, отмена, повтор и повторное сохранение после ошибки, избранное, оформление и порядок категорий, пробная строка, значки и метки, быстрый выбор длины, обратный отсчёт, быстрые действия в списке, избранном и недавних записях, проверка открытия сайта через адаптер, таймеры и сворачивание. |
 | [BackupTest](src/test/java/kg/ecla/shadowvault/db/BackupTest.java) | 8 | Общий лимит попыток входа и восстановления, перенос базы между владельцами, сохранность зашифрованных полей, отказ для неподходящих путей и файлов, отказ после подмены проверенного файла, восстановление из автоматической копии, побайтный откат и сохранность файла восстановления при блокировке отката. |
 | [AppearanceContrastTest](src/test/java/kg/ecla/shadowvault/controller/AppearanceContrastTest.java) | 1 | Контраст текста на основных фонах, при наведении и выборе, цвета статусов и акцентов во всех десяти темах, включая автоматический выбор акцента. |
 | [WebsiteTest](src/test/java/kg/ecla/shadowvault/service/WebsiteTest.java) | 1 | Допустимые и некорректные URI, встроенные учётные данные, порт и протокол без вызова браузера. |
@@ -309,12 +312,24 @@ $cases = 'FxScenarioIT#firstSignInTourCanBeReopenedAfterCompletion+dashboardTour
 
 Сверены 103 файла src, pom.xml и Wrapper во всех трёх копиях. Проверены целостность JAR, два стиля, пять FXML и классы GlassArt и ShelfGraphic. Снимки для 12 страниц и состояний совпадают с файлами, полученными при 100%. В отдельной временной копии для `javafx:run` добавлен тестовый класс StartupCheck. Он вызвал обычный Launcher, проверил наличие диска и положение Create account в новом профиле, закрыл окно и проверил создание тестовой базы. Код выхода 0. В проект StartupCheck не включён.
 
+## Дополнительный вход
+
+1. Создайте временный профиль с вымышленной записью и мастер-паролем. В Settings → Privacy → Sign-in methods → Key file проверьте отказ при несовпадении PIN и неверном мастер-пароле. Существующий файл нельзя перезаписать. Создайте новый файл вне профиля.
+2. Перезапустите приложение с тем же временным профилем. Проверьте Use key file, возврат по Escape, отказ с неверным PIN, затем корректный вход и чтение исходной записи. Не снимайте секретные значения. Восстановление из сессии с PIN должно требовать повторного входа мастер-паролем. Отключите метод, убедитесь в исчезновении кнопки и сохранности внешнего файла.
+3. Проверьте, что при замене привязки повреждённым файлом или переносе копии SQLite в чистый профиль мастер-пароль работает. Проверьте общий счётчик пароля и PIN. Пятая ошибка должна заблокировать оба способа.
+4. Для ручной проверки Google используйте отдельный тестовый проект и аккаунт по [инструкции](README.md#google-и-pin). В чистом профиле импортируйте JSON клиента, подтвердите привязку и повторите вход. Проверьте отказ в разрешении, другой Google-аккаунт, отмену, отсутствие сети, блокировку при ожидании браузера и отключение. Для очистки тестовых данных удалите привязку на устройстве и отдельно отзовите доступ приложения у провайдера.
+5. Без OAuth-клиента тест GoogleDriveFactorTest запускает настоящий локальный HTTP-обработчик, имитирует браузер и ответы OAuth и Drive. Он не отправляет запросы внешним службам и не проверяет согласие реального аккаунта.
+
+Итог от 24 декабря 2026 года на Windows 11 и JDK 25. Команда `.\mvnw.cmd -o clean verify` при 100% собрала JAR, прошли все 92 теста в 16 наборах, из них 31 сценарий JavaFX. В двух отдельных копиях при 125% и 150% прошли по четыре сценария FxScenarioIT. Проверены привязка файла-ключа с перезапуском, вход и маскирование пароля, восстановление с экрана входа, смена темы и отключение фона. Во всех трёх запусках ноль ошибок, падений и пропусков.
+
+Сверены 112 файлов src, pom.xml и Wrapper, пять снимков и целостность JAR. В дополнительной временной копии `.\mvnw.cmd -o "-DmainClass=kg.ecla.shadowvault.StartupCheck" javafx:run` вызвал штатный Launcher после создания демонстрационного хранилища с привязкой файла-ключа. Подтверждены Black Glass, видимость кнопки Use key file, положение кнопки входа и завершение с кодом 0. Тестовый класс в проект не входит. Рабочий Google OAuth-клиент не подключался, тест с живым аккаунтом не проводился.
+
 ## Shadow Map
 
 Используйте только отдельную временную папку и вымышленные записи. Эта команда запускает выбранные сценарии на Windows с JDK 25 в графическом сеансе.
 
 ```powershell
-.\mvnw.cmd "-Dtest=AccountMapTest,BackupTest,FxScenarioIT#shadowMapLinksAndSimulatesLoss+shadowMapStartsEmptyAndOpensEditor" test
+.\mvnw.cmd "-Dtest=AccountMapTest,MapDiagramTest,BackupTest,FxScenarioIT#shadowMapLinksAndSimulatesLoss+shadowMapStartsEmptyAndOpensEditor+shadowMapDemoFocusAndExpansionAreReadOnly" test
 ```
 
 1. Откройте карту через `Ctrl+M` в пустом хранилище. Добавьте два логина с одинаковым названием. Проверьте, что у них разные подписи. Заметки не должны становиться узлами.
@@ -323,4 +338,35 @@ $cases = 'FxScenarioIT#firstSignInTourCanBeReopenedAfterCompletion+dashboardTour
 4. Проверьте поиск, перемещение, увеличение колёсиком, сброс `0`, открытие записи и возврат. Отключите анимацию. Убедитесь, что движение прекратилось и направление стрелок по-прежнему читается. Нажмите `Ctrl+L`. После повторного входа связи должны остаться.
 5. Сделайте копию с картой, удалите связь, восстановите копию и проверьте возвращение связи. Затем восстановите исходную копию без карты. После восстановления требуется новый вход.
 
+24 декабря 2026 года на Windows с JDK 25 в отдельной копии исходников `.\mvnw.cmd -o clean verify` собрал JAR. При 100% прошли 98 тестов из 17 наборов, включая 33 сценария JavaFX. На 125% и 150% отдельно прошли по четыре сценария. Проверены обе проверки карты, предпросмотр Black Glass и счётчики боковой панели. Во всех трёх итоговых прогонах ноль падений, ошибок и пропусков.
+
+При запуске через `javafx:run` временный StartupCheck открыл отдельный профиль из 60 аккаунтов с 59 связями. Симуляция от первого аккаунта обнаружила 59 остальных. В отдельных запусках сравнение пикселей карты с интервалом в полсекунды показало движение в Glide и одинаковые кадры в Off. Синтетические события JavaFX проверили перетаскивание, возврат к общему виду и масштабирование колёсиком. В Off после Fit пиксели карты совпали с исходным видом. Системный буфер обмена и рабочая база пользователя в проверках не использовались.
+
 Для отдельной публикации Shadow Map без других локальных доработок на Windows с JDK 25 проверена копия исходников на основе `2b93671`. В итоговом `.\mvnw.cmd -o clean verify` при 100% прошли все 89 тестов в 15 наборах, включая 32 сценария JavaFX. В отдельных прогонах при 125% и 150% прошли по два сценария карты. После этих двух прогонов в тесте настроек добавлено ожидание появления флажка Scenic header.
+
+### Режим Focus и движение
+
+На пустой карте нажмите Try demo. Выберите Primary mail, переключитесь на Focus. Проверьте одну входящую связь слева и три исходящих справа. На карте нажмите `E`, затем `Esc`, чтобы вернуть панель. При симуляции должны отобразиться три прямые и две косвенные зависимости. При наведении на GitHub подсвечивается путь через Studio. Завершите демонстрацию. После обновления карты хранилище должно остаться пустым.
+
+24 декабря 2026 года в отдельной копии на Windows с JDK 25 через `.\mvnw.cmd -o clean verify` прошёл 101 тест из 18 наборов, включая 34 JavaFX. В отдельных копиях при 125% и 150% прошли по три оконных сценария карты. В двух запусках `javafx:run` на временной базе с 60 аккаунтами проверены режимы Off и Glide, перетаскивание, масштаб колёсиком и возврат к общему виду. Пропусков, ошибок и падений в этих тестах нет.
+
+## 24 December 2026 — Windows 1.6.0 submission check
+
+Windows x64, Temurin 25.0.5.1+2, JavaFX 25, Maven Wrapper and WiX. All databases used temporary directories and fictional data. Each clean verification used the real password derivation settings. Run the two configurations sequentially on a graphical desktop.
+
+| Command | Suites | Tests | JavaFX scenarios | Failures, errors, skipped |
+| --- | ---: | ---: | ---: | --- |
+| `.\mvnw.cmd -Pcapstone clean verify` | 18 | 97 | 34 | 0, 0, 0 |
+| `.\mvnw.cmd clean verify` | 18 | 101 | 34 | 0, 0, 0 |
+
+Both runs include eight BackupTest cases. Personal runs the device enrollment suite. Capstone runs a negative service test and a password-only screen test. Capstone rejects link enrollment, refuses both device login paths and clears the submitted arrays. The Google tests use test doubles. No live account was accessed. No system clipboard integration test ran.
+
+The first Personal run could not locate the Dusk theme button. A second run exposed missing dashboard controls during the first JavaFX pulse. The test helper now applies CSS on a lookup miss so ScrollPane content can attach. The tests explicitly wait for the theme choice and guard the dashboard control before reading its state. Both final clean runs passed. Compared 132 build inputs per run to the working tree. A separate `.\mvnw.cmd -o -Pcapstone javafx:run` with an isolated user.home created a database, opened a responsive window and exited successfully.
+
+### Windows package
+
+Run the Capstone packaging and installation commands in [README](README.md). The smoke test first refuses to proceed if the app or shortcuts already exist. It verifies the optional checksum, invokes the installer in quiet mode, verifies the registered product, checks the installed edition marker and both shortcuts, and verifies the loaded JVM path for each launch. It saves fictional records and checks the database SHA-256 after uninstall and reinstall. It also reopens and decrypts the login and note, then removes the test installation.
+
+The unsigned local EXE is 55,471,104 bytes. SHA-256 is `ea65310a31bc9e8fad6d2cc3a7f947186fb7aa21b4cc6f7191660567b63631e5`. Both launches loaded the bundled Java runtime with system Java excluded from PATH. All 187 file entries of the JAR in the application image matched the final clean Capstone JAR byte for byte. The JDK was present on this machine. A separate Windows PC with no installed Java and an interactive installer walkthrough remain unverified. JavaFX reported the classpath warning about the unnamed module during test and packaged launches.
+
+The recorded walkthrough drives the real JavaFX scenes in a temporary profile, with a controlled file choice and a test clipboard. It uses a read-only SQLite query against the generated backup. The restored note matched its original content after reopening the same disposable profile. The 406-second silent video contains 25 chapters. A full decode reached the final frame, and 94 subtitle cues match the English narration. The rehearsal and defense scripts passed syntax and simulated DOM interaction tests. They were not manually exercised in a browser.
