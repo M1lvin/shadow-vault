@@ -103,7 +103,7 @@ class FxScenarioIT {
             stage = new Stage();
             navigator = new Navigator(context, stage, picker,
                     () -> demoClipboard == null ? PasswordClipboard.system() : PasswordClipboard.timed(demoClipboard),
-                    openedSite::set, capsLock::get);
+                    openedSite::set, capsLock::get, (_, _) -> temp.resolve("demo.svkey"));
             navigator.start();
             return null;
         });
@@ -418,6 +418,78 @@ class FxScenarioIT {
         });
         signIn();
         assertEquals(expectedMillis, duration.get(10, TimeUnit.SECONDS), .01);
+    }
+
+    @org.junit.jupiter.api.Tag("capstone")
+    @Test void capstoneOnlyOffersMasterPassword() throws Exception {
+        prepareSignIn();
+        open();
+        assertFalse(context.auth.allowsDeviceLinks());
+        assertFalse(fx(() -> node("signInHelp").isManaged() || node("otherMethods").isManaged()));
+        signIn();
+        press("openPreferences");
+        press("privacyTab");
+        assertFalse(fx(() -> node("manageUnlock").isManaged()));
+        snapshot("capstone-privacy");
+    }
+
+    @org.junit.jupiter.api.Tag("personal")
+    @Test void signInMethodsEnrollReopenUnlockAndDisable() throws Exception {
+        prepareSignIn();
+        open();
+        until("method help", () -> node("signInHelp").isVisible());
+        press("signInHelp");
+        assertTrue(fx(() -> label("message").contains("Privacy")));
+        signIn();
+        press("openPreferences");
+        press("privacyTab");
+        press("manageUnlock");
+        until("sign-in options", () -> node("applyLink") != null && !node("applyLink").isDisabled());
+        snapshot("unlock-methods");
+        press("selectGoogle");
+        assertTrue(fx(() -> node("importClient").isVisible() && !node("applyLink").isManaged()));
+        snapshot("unlock-google-setup");
+        press("selectFile");
+        type("linkPassword", "temporary test phrase");
+        type("linkPin", "48106297");
+        type("repeatPin", "48106297");
+        press("applyLink");
+        until("linked", () -> label("linkStatus").startsWith("Enabled"));
+        assertTrue(fx(() -> !node("createPin").isManaged()));
+        press("backMethods");
+        press("cancelPreferences");
+        close();
+        open();
+        until("key file sign-in", () -> node("otherMethods").isVisible());
+        assertFalse(fx(() -> node("byGoogle").isManaged()));
+        fx(() -> { stage.setWidth(1024); stage.setHeight(700); return null; });
+        checkUnlockLayout("unlock-linked");
+        press("byKey");
+        assertFalse(fx(() -> node("passwordRow").isManaged()));
+        press("restoreBackup");
+        assertTrue(fx(() -> node("passwordRow").isManaged()));
+        press("byKey");
+        snapshot("unlock-file");
+        type("unlockPin", "98106297");
+        press("submit");
+        until("invalid PIN", () -> label("message").contains("Invalid PIN"));
+        assertTrue(fx(() -> ((PasswordField) node("unlockPin")).getText().isEmpty()));
+        type("unlockPin", "48106297");
+        press("submit");
+        until("unlocked by key", () -> node("add") != null && !node("add").isDisabled());
+        press("openPreferences");
+        press("privacyTab");
+        press("manageUnlock");
+        until("linked file", () -> node("applyLink") != null && !node("applyLink").isDisabled()
+                && !node("createPin").isManaged());
+        type("linkPassword", "temporary test phrase");
+        press("applyLink");
+        until("disabled", () -> label("linkStatus").startsWith("Disabled"));
+        close();
+        open();
+        until("revoked", () -> node("signInHelp").isVisible());
+        assertFalse(fx(() -> node("otherMethods").isManaged()));
+        signIn();
     }
 
     @Test void unlockContoursAndPasswordVisibility() throws Exception {
