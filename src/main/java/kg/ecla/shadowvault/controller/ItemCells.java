@@ -32,7 +32,7 @@ final class ItemCells {
     }
 
     // Only local title words are used. Never request favicons from a saved site.
-    private static Glyph symbolFor(String title, boolean note) {
+    static Glyph symbolFor(String title, boolean note) {
         for (String word : title.toLowerCase(Locale.ROOT).split("[^a-z]+")) {
             Glyph symbol = switch (word) {
                 case "mail", "email", "gmail", "inbox", "outlook" -> Glyph.MAIL;

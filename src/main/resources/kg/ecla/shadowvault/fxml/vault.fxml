@@ -48,6 +48,7 @@
                 <Region fx:id="railSpacer" visible="false" managed="false" VBox.vgrow="ALWAYS"/>
                 <Label fx:id="toolsLabel" styleClass="section-label" text="Tools"/>
                 <Button fx:id="openGenerator" styleClass="nav" onAction="#generator" text="Generator" maxWidth="Infinity"/>
+                <Button fx:id="shadowMap" styleClass="nav" onAction="#shadowMap" text="Shadow Map" maxWidth="Infinity"/>
                 <Button fx:id="securityCenter" styleClass="nav" onAction="#securityCenter" text="Security center" maxWidth="Infinity"/>
                 <Button fx:id="openBackup" styleClass="nav" onAction="#backup" text="Backup &amp; restore" maxWidth="Infinity"/>
                 <Button fx:id="openPreferences" text="Settings" maxWidth="Infinity" styleClass="nav" onAction="#settings"/>

@@ -223,3 +223,59 @@
 .root.glass.square .dashboard .button.metric, .root.glass.square .dashboard .dashboard-side .dash-panel {
     -fx-background-radius: 4; -fx-border-radius: 4;
 }
+
+/* Shadow Map. The plot uses a fixed dark palette, the inspector follows the vault theme. */
+.map-page { -fx-padding: 22 22 20 16; }
+.map-frame, .map-panel {
+    -fx-background-radius: 19; -fx-border-radius: 19;
+    -fx-background-color: -sv-panel; -fx-border-color: -sv-edge; -fx-border-width: 1;
+}
+.map-frame {
+    -fx-background-color: radial-gradient(center 48% 43%, radius 72%, #172539, #0D131F 52%, #090C12);
+    -fx-border-color: linear-gradient(to bottom, #3F4B5A, #242B36);
+    -fx-padding: 9 9 8 9;
+}
+.glass .map-panel { -fx-background-color: -sheet; -fx-border-color: -rim; }
+.map-panel { -fx-padding: 4; }
+.map-panel > .viewport { -fx-background-color: transparent; }
+.map-inspector { -fx-padding: 15 13; }
+.map-tools { -fx-padding: 6 3 0 9; -fx-border-color: #26303E transparent transparent transparent; }
+.map-tools .button {
+    -fx-background-color: #1A212B; -fx-border-color: #2B3646; -fx-background-radius: 9; -fx-border-radius: 9;
+    -fx-min-width: 30; -fx-min-height: 30; -fx-padding: 6;
+}
+.map-tools .button:hover { -fx-background-color: #303E51; }
+.map-tools .icon { -fx-stroke: #DCE9FF; -fx-scale-x: .82; -fx-scale-y: .82; }
+.map-solid, .map-dashed { -fx-stroke-width: 2; -fx-stroke: #64BCFF; }
+.map-dashed { -fx-stroke: #BC9AFF; -fx-stroke-dash-array: 4 3; }
+.map-tools .map-hint { -fx-padding: 0 9 0 0; -fx-graphic-text-gap: 6; }
+.map-light { -fx-text-fill: #EDF4FF; }
+.map-hint { -fx-text-fill: #B0C1DA; }
+.map-mode {
+    -fx-background-color: #34261E; -fx-background-radius: 12; -fx-padding: 5 11;
+    -fx-text-fill: #FFCB84; -fx-font-size: 12px; -fx-font-weight: bold;
+}
+.map-blank-icon { -fx-padding: 18; }
+.map-blank-icon .icon { -fx-scale-x: 2.5; -fx-scale-y: 2.5; -fx-stroke: #7CBBFF; }
+.map-safe, .map-warning { -fx-graphic-text-gap: 8; }
+.map-safe { -fx-text-fill: -sv-success; }
+.map-safe .icon { -fx-stroke: -sv-success; }
+.map-warning { -fx-text-fill: -sv-warning; }
+.map-warning .icon { -fx-stroke: -sv-warning; }
+.map-section { -fx-font-weight: bold; -fx-padding: 11 0 6 0; }
+.map-inspector .button.map-loss { -fx-background-color: -sv-selected; -fx-text-fill: -sv-accent; }
+.map-inspector .button.map-loss .icon { -fx-stroke: -sv-accent; }
+.map-inspector .button.map-neighbor, .map-inspector .button.map-unlink {
+    -fx-padding: 5 3; -fx-background-color: transparent; -fx-border-color: transparent;
+    -fx-alignment: center-left; -fx-font-weight: normal;
+}
+.map-neighbor .item-mark { -fx-min-width: 30; -fx-min-height: 30; -fx-pref-width: 30; -fx-pref-height: 30; }
+.map-neighbor .item-mark .icon, .map-unlink .icon { -fx-scale-x: .8; -fx-scale-y: .8; }
+.map-inspector .button:hover { -fx-background-color: -sv-hover; }
+.map-inspector .map-unlink:hover .icon { -fx-stroke: -sv-danger; }
+.map-sheet .link-preview { -fx-background-color: -sv-selected; -fx-background-radius: 10; -fx-padding: 12; }
+.glass:short .sidebar .brand { -fx-min-height: 37; }
+.glass:short .sidebar #shelves:tiles { -fx-padding: 2 0; }
+.glass:short .sidebar .section-label { -fx-padding: 4 8 2 8; }
+.map-inspector .button.map-neighbor:hover, .map-inspector .button.map-unlink:hover { -fx-background-color: -sv-hover; }
+.map-inspector .button:focus-visible, .map-tools .button:focus-visible { -fx-border-color: -sv-accent; }

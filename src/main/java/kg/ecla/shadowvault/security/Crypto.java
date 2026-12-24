@@ -14,7 +14,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 public final class Crypto implements AutoCloseable {
     public enum Field {
-        LOGIN("encrypted_login"), PASSWORD("encrypted_password"), NOTE("encrypted_note");
+        LOGIN("encrypted_login"), PASSWORD("encrypted_password"), NOTE("encrypted_note"), MAP_LINK("encrypted_link");
 
         private final String column;
 

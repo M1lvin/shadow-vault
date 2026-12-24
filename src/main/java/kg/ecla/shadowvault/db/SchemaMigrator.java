@@ -15,7 +15,12 @@ final class SchemaMigrator {
             if (!rs.next()) throw new SQLException("Missing schema version.");
             version = rs.getInt(1);
         }
-        if (version == 1) {
+        if (version == 1 || version == 2) {
+            if (version == 2) {
+                try (var ps = c.prepareStatement("SELECT id, encrypted_link, crypto_version FROM account_links LIMIT 0")) {
+                    ps.executeQuery().close();
+                }
+            }
             try (var ps = c.prepareStatement("""
                     SELECT count(*) FROM sqlite_schema WHERE type='table'
                     AND name IN ('users','categories','activity_log','vault_entries')

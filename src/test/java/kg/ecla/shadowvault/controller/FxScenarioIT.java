@@ -21,6 +21,9 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseDragEvent;
 import javafx.stage.Stage;
 import kg.ecla.shadowvault.AppContext;
+import kg.ecla.shadowvault.model.AccountMap.Kind;
+import kg.ecla.shadowvault.model.AccountMap.Link;
+import kg.ecla.shadowvault.model.LoginData;
 import kg.ecla.shadowvault.model.Category;
 import kg.ecla.shadowvault.model.DashboardLayout;
 import kg.ecla.shadowvault.model.DashboardDraft.Preset;
@@ -235,6 +238,101 @@ class FxScenarioIT {
             demo.preferences.save(Preferences.DEFAULT);
         }
         assertTrue(demo.awaitClosed(10));
+    }
+
+    @Test void shadowMapLinksAndSimulatesLoss() throws Exception {
+        prepareSignIn();
+        var demo = new AppContext(temp.resolve("vault/vault.db"), Clock.systemUTC());
+        var ids = new java.util.ArrayList<java.util.UUID>();
+        try (demo) {
+            demo.initialize();
+            var session = demo.auth.login("Demo", "temporary test phrase".toCharArray()).session();
+            var category = demo.vault.categories(session).stream().map(g -> g.category())
+                    .filter(c -> c.name().equals("Personal")).findFirst().orElse(Category.NONE);
+            for (String name : new String[]{"Primary mail", "Studio", "GitHub", "Cloud drive", "Travel", "Music", "Wallet"}) {
+                var password = name.equals("Studio") || name.equals("Travel") ? "sample" : java.util.UUID.randomUUID().toString();
+                ids.add(demo.vault.create(session, new LoginData(name, "", category, "demo", password, "")));
+            }
+            demo.vault.addLink(session, new Link(ids.get(0), ids.get(1), Kind.SIGN_IN));
+            demo.vault.addLink(session, new Link(ids.get(1), ids.get(2), Kind.RECOVERY));
+            demo.vault.addLink(session, new Link(ids.get(0), ids.get(3), Kind.SIGN_IN));
+            demo.vault.addLink(session, new Link(ids.get(3), ids.get(4), Kind.SIGN_IN));
+            demo.vault.addLink(session, new Link(ids.get(0), ids.get(5), Kind.RECOVERY));
+        }
+        assertTrue(demo.awaitClosed(10));
+        open();
+        signIn();
+        press("shadowMap");
+        until("account map", () -> node("mapCount") != null && label("mapCount").equals("7 accounts  ·  5 links"));
+        assertEquals("Primary mail", fx(() -> label("mapTitle")));
+        snapshot("map");
+        press("mapLoss");
+        assertTrue(fx(() -> node("mapLinks").lookupAll(".label").stream()
+                .anyMatch(n -> "5 accounts at risk".equals(((Label) n).getText()))));
+        snapshot("map-loss");
+        key("mapSurface", KeyCode.ESCAPE);
+        assertFalse(fx(() -> node("mapMode").isVisible()));
+        press("mapNewLink");
+        choose("mapAccount", ids.getFirst());
+        assertTrue(fx(() -> node("linkSave").isDisabled()));
+        choose("mapAccount", ids.get(1));
+        assertTrue(fx(() -> node("linkSave").isDisabled()));
+        choose("mapKind", Kind.RECOVERY);
+        choose("mapAccount", ids.get(6));
+        snapshot("map-link");
+        press("linkSave");
+        until("new recovery link", () -> label("mapCount").endsWith("6 links") && !node("mapNewLink").isDisabled());
+        type("mapSearch", "wallet");
+        assertEquals("Wallet", fx(() -> label("mapTitle")));
+        press("mapOpen");
+        until("login details", () -> node("title") instanceof Label title && title.getText().equals("Wallet"));
+        press("close");
+        fx(() -> { ((Button) node("mapLinks").lookup(".map-unlink")).fire(); return null; });
+        press("linkSave");
+        until("removed link", () -> label("mapCount").endsWith("5 links") && !node("mapNewLink").isDisabled());
+        String before = fx(() -> label("mapZoom"));
+        press("mapZoomIn");
+        until("zoom", () -> !label("mapZoom").equals(before));
+        press("mapFit");
+        fx(() -> { stage.setWidth(1024); stage.setHeight(700); return null; });
+        snapshot("map-compact");
+        key("mapSurface", KeyCode.L, true);
+        until("lock closes map", () -> node("submit") != null && node("mapSurface") == null);
+    }
+
+    @Test void shadowMapStartsEmptyAndOpensEditor() throws Exception {
+        prepareSignIn();
+        open();
+        signIn();
+        key("add", KeyCode.M, true);
+        until("empty map", () -> node("mapBlank") != null && node("mapBlank").isVisible());
+        assertTrue(fx(() -> node("mapNewLink").isDisabled()));
+        snapshot("map-empty");
+        for (int i = 0; i < 2; i++) {
+            press(i == 0 ? "firstMapLogin" : "mapNewLogin");
+            until("login editor", () -> node("title") instanceof TextField);
+            type("title", "Example mail");
+            type("login", "demo");
+            type("password", java.util.UUID.randomUUID().toString());
+            press("save");
+            String count = i == 0 ? "1 account" : "2 accounts";
+            until("saved map login", () -> label("mapCount").startsWith(count) && !node("mapNewLogin").isDisabled());
+        }
+        String first = fx(() -> label("mapTitle"));
+        key("mapSurface", KeyCode.RIGHT);
+        assertNotEquals(first, fx(() -> label("mapTitle")));
+        press("mapNewLink");
+        assertTrue(fx(() -> node("linkVersion").isVisible()));
+        fx(() -> {
+            var provider = ((ComboBox<?>) node("mapProvider")).getValue();
+            var choice = (ComboBox<?>) node("mapAccount");
+            choice.getSelectionModel().select(choice.getItems().indexOf(provider) == 0 ? 1 : 0);
+            return null;
+        });
+        press("linkCancel");
+        assertEquals("2 accounts  ·  0 links", fx(() -> label("mapCount")));
+        key("mapSurface", KeyCode.ESCAPE);
+        until("leaving map", () -> node("mapSurface") == null && table().getItems().size() == 2);
     }
 
     private boolean renderedPassword(boolean visible) {
@@ -1369,6 +1467,7 @@ class FxScenarioIT {
         until("dark theme", () -> node("preferencesCard") == null && node("reveal") != null);
         snapshot("dusk-workspace");
         press("openPreferences");
+        until("scenic header control", () -> node("landscape") instanceof CheckBox);
         toggle("landscape");
         press("savePreferences");
         until("simple header", () -> !node("masthead").getStyleClass().contains("scenic")

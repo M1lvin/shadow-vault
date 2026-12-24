@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.Line?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="map-page" minWidth="0" spacing="16">
+    <HBox alignment="CENTER_LEFT" spacing="10">
+        <VBox spacing="3" minWidth="-Infinity">
+            <Label text="Shadow Map" styleClass="heading"/>
+            <Label fx:id="mapCount" text="Loading accounts…" styleClass="muted,type-13"/>
+        </VBox>
+        <Region HBox.hgrow="ALWAYS"/>
+        <TextField fx:id="mapSearch" promptText="Find account" accessibleText="Find account by title" prefWidth="196" minWidth="95" onAction="#findNext">
+            <tooltip><Tooltip text="Enter to cycle through matches  ·  Ctrl+F"/></tooltip>
+        </TextField>
+        <Button fx:id="mapNewLogin" onAction="#newLogin" text="New login" minWidth="-Infinity"/>
+        <Button fx:id="mapNewLink" onAction="#link" text="New link" styleClass="primary" minWidth="-Infinity"/>
+    </HBox>
+    <Label fx:id="mapError" styleClass="error" visible="false" managed="false" wrapText="true"/>
+    <HBox VBox.vgrow="ALWAYS" minHeight="0" spacing="14">
+        <VBox styleClass="map-frame" HBox.hgrow="ALWAYS" minWidth="0">
+            <StackPane fx:id="mapHost" VBox.vgrow="ALWAYS" minHeight="0" minWidth="0">
+                <VBox fx:id="mapBlank" spacing="12" alignment="CENTER" visible="false" managed="false" maxWidth="310" maxHeight="-Infinity">
+                    <Label fx:id="mapBlankIcon" styleClass="map-blank-icon"/>
+                    <Label text="Build your map" styleClass="subheading,map-light"/>
+                    <Label text="Save two logins, then link them to show how you sign in or recover access." wrapText="true" textAlignment="CENTER" styleClass="map-hint"/>
+                    <Button text="New login" fx:id="firstMapLogin" onAction="#newLogin" styleClass="primary"/>
+                </VBox>
+                <Label fx:id="mapMode" styleClass="map-mode" managed="false" visible="false" StackPane.alignment="TOP_LEFT" mouseTransparent="true"/>
+            </StackPane>
+            <HBox fx:id="mapTools" alignment="CENTER_LEFT" styleClass="map-tools" spacing="5">
+                <Label text="Sign-in" styleClass="map-hint,small" minWidth="-Infinity">
+                    <graphic><Line endX="20" styleClass="map-solid"/></graphic>
+                </Label>
+                <Label text="Recovery" styleClass="map-hint,small" minWidth="-Infinity">
+                    <graphic><Line endX="20" styleClass="map-dashed"/></graphic>
+                </Label>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="mapZoomOut" onAction="#zoomOut" accessibleText="Zoom out"/>
+                <Label fx:id="mapZoom" minWidth="40" alignment="CENTER" styleClass="map-light,small"/>
+                <Button fx:id="mapZoomIn" onAction="#zoomIn" accessibleText="Zoom in"/>
+                <Button fx:id="mapFit" onAction="#fit" accessibleText="Fit all accounts"><tooltip><Tooltip text="Fit all accounts  ·  0"/></tooltip></Button>
+            </HBox>
+        </VBox>
+        <ScrollPane fx:id="mapPanel" fitToWidth="true" hbarPolicy="NEVER" prefWidth="276" minWidth="230" styleClass="map-panel">
+            <VBox fx:id="mapInspector" spacing="14" styleClass="map-inspector">
+                <HBox spacing="11" alignment="CENTER_LEFT">
+                    <Label fx:id="mapBadge"/>
+                    <VBox spacing="3" minWidth="0" HBox.hgrow="ALWAYS">
+                        <Label fx:id="mapTitle" styleClass="subheading" wrapText="true" minWidth="0"/>
+                        <Label fx:id="mapCategory" styleClass="muted,type-13"/>
+                    </VBox>
+                </HBox>
+                <Label fx:id="mapSecurity" wrapText="true" styleClass="type-13"/>
+                <Button fx:id="mapOpen" text="Open login" onAction="#open" maxWidth="Infinity"/>
+                <Button fx:id="mapLoss" text="Simulate loss" onAction="#simulate" maxWidth="Infinity" styleClass="map-loss"/>
+                <VBox fx:id="mapLinks" spacing="5"/>
+            </VBox>
+        </ScrollPane>
+    </HBox>
+    <fx:define>
+        <VBox fx:id="linkSheet" styleClass="dialog-card,map-sheet" spacing="14" prefWidth="434" maxWidth="434" maxHeight="-Infinity">
+            <Label fx:id="linkHeading" text="New link" styleClass="subheading"/>
+            <Label fx:id="linkHelp" text="Which account gives you access to another?" styleClass="muted" wrapText="true"/>
+            <VBox fx:id="linkFields" spacing="8">
+                <Label text="Provider" styleClass="field-label"/>
+                <ComboBox fx:id="mapProvider" minWidth="0" prefWidth="360" accessibleText="Provider account" maxWidth="Infinity"/>
+                <Label text="Access type" styleClass="field-label"/>
+                <ComboBox fx:id="mapKind" accessibleText="Access type" maxWidth="Infinity"/>
+                <Label text="Dependent account" styleClass="field-label"/>
+                <ComboBox fx:id="mapAccount" minWidth="0" prefWidth="360" accessibleText="Dependent account" maxWidth="Infinity"/>
+            </VBox>
+            <Label fx:id="linkPreview" maxHeight="78" styleClass="link-preview" wrapText="true" maxWidth="Infinity"/>
+            <Label fx:id="linkVersion" styleClass="small,muted" wrapText="true" text="The first link upgrades this vault. Older app versions cannot open the upgraded file. Back up first if you need to go back."/>
+            <Label fx:id="linkError" styleClass="error" wrapText="true" visible="false" managed="false"/>
+            <HBox alignment="CENTER_RIGHT" spacing="9">
+                <Button fx:id="linkCancel" text="Cancel" onAction="#cancelLink" cancelButton="true"/>
+                <Button fx:id="linkSave" text="Save link" onAction="#saveLink" styleClass="primary"/>
+            </HBox>
+        </VBox>
+    </fx:define>
+</VBox>

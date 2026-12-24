@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import kg.ecla.shadowvault.db.AccountMapDao;
+import kg.ecla.shadowvault.model.AccountMap;
+import kg.ecla.shadowvault.model.AccountMap.Account;
 import kg.ecla.shadowvault.db.CategoryDao;
 import kg.ecla.shadowvault.db.Database;
 import kg.ecla.shadowvault.db.EntryDao;
@@ -26,6 +29,7 @@ public final class VaultService {
     public static final int NOTE_LIMIT = 8192;
     private final Database db;
     private final EntryDao entries;
+    private final AccountMapDao map = new AccountMapDao();
     private final CategoryDao categories;
     private final AuthService auth;
     private final Clock clock;
@@ -83,14 +87,45 @@ public final class VaultService {
     }
 
     public SecurityReport audit(Session session) throws SQLException {
+        return run(session, c -> audit(c, session));
+    }
+
+    private SecurityReport audit(java.sql.Connection c, Session session) throws SQLException {
+        return audit(c, session, null);
+    }
+
+    private SecurityReport audit(java.sql.Connection c, Session session, List<Account> accounts) throws SQLException {
+        var audit = new PasswordAudit();
+        try {
+            entries.visitLoginPasswords(c, session.crypto(), (id, title, category, password) -> {
+                if (accounts != null) accounts.add(new Account(id, title, category));
+                audit.accept(id, title, category, password);
+            });
+            return audit.report();
+        } finally {
+            audit.clear();
+        }
+    }
+
+    public AccountMap accountMap(Session session) throws SQLException {
         return run(session, c -> {
-            var audit = new PasswordAudit();
-            try {
-                entries.visitLoginPasswords(c, session.crypto(), audit::accept);
-                return audit.report();
-            } finally {
-                audit.clear();
-            }
+            var accounts = new java.util.ArrayList<Account>();
+            var report = audit(c, session, accounts);
+            return new AccountMap(accounts, map.list(c, session.crypto()), report);
+        });
+    }
+
+    public void addLink(Session session, AccountMap.Link link) throws SQLException {
+        run(session, c -> {
+            map.add(c, session.crypto(), link);
+            return null;
+        });
+    }
+
+    public void removeLink(Session session, AccountMap.Link link) throws SQLException {
+        run(session, c -> {
+            map.remove(c, session.crypto(), link);
+            return null;
         });
     }
 
@@ -111,6 +146,7 @@ public final class VaultService {
 
     public void delete(Session session, UUID id) throws SQLException {
         run(session, c -> {
+            map.detach(c, session.crypto(), id);
             entries.delete(c, id);
             return null;
         });

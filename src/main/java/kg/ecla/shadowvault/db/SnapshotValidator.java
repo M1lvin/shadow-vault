@@ -17,7 +17,13 @@ final class SnapshotValidator {
     static long check(Path path) throws SQLException {
         try (var c = DriverManager.getConnection("jdbc:sqlite:" + path.toUri() + "?mode=ro")) {
             Database.execute(c, "PRAGMA trusted_schema = OFF");
-            if (scalar(c, "PRAGMA user_version") != 1 || !schema(c).equals(Expected.SCHEMA)) {
+            int schemaVersion = scalar(c, "PRAGMA user_version");
+            var expected = switch (schemaVersion) {
+                case 1 -> Expected.ORIGINAL;
+                case 2 -> Expected.WITH_MAP;
+                default -> throw new SQLException("Unsupported vault schema.");
+            };
+            if (!schema(c).equals(expected)) {
                 throw new SQLException("Unsupported vault schema.");
             }
             try (var ps = c.prepareStatement("PRAGMA integrity_check"); var rs = ps.executeQuery()) {
@@ -47,6 +53,7 @@ final class SnapshotValidator {
             hasher.validateKeySalt(user.keySalt());
             checkCategories(c);
             checkEntries(c);
+            if (schemaVersion == 2) AccountMapDao.validateSnapshot(c);
             return user.lockedUntil();
         } catch (IllegalArgumentException | java.time.DateTimeException e) {
             throw new SQLException("Invalid snapshot metadata.", e);
@@ -103,11 +110,13 @@ final class SnapshotValidator {
     }
 
     private static final class Expected {
-        private static final Map<String, String> SCHEMA = create();
+        private static final Map<String, String> ORIGINAL = create(false);
+        private static final Map<String, String> WITH_MAP = create(true);
 
-        private static Map<String, String> create() {
+        private static Map<String, String> create(boolean withMap) {
             try (var c = DriverManager.getConnection("jdbc:sqlite::memory:")) {
                 SchemaMigrator.migrate(c);
+                if (withMap) AccountMapDao.createTable(c);
                 return schema(c);
             } catch (SQLException e) {
                 throw new IllegalStateException("Cannot prepare the vault schema.", e);

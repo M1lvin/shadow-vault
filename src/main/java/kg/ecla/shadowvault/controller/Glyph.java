@@ -4,6 +4,10 @@ import javafx.scene.shape.SVGPath;
 
 /** Line icons in the same 16-unit grid as the sidebar. */
 enum Glyph {
+    MAP("M8 2 A2 2 0 1 0 8 6 A2 2 0 1 0 8 2 M3 11 A2 2 0 1 0 3 15 A2 2 0 1 0 3 11 M13 11 A2 2 0 1 0 13 15 A2 2 0 1 0 13 11 M7 6 L4 11 M9 6 L12 11 M5 13 H11"),
+    FIT("M1 6 V1 H6 M10 1 H15 V6 M15 10 V15 H10 M6 15 H1 V10"),
+    MINUS("M1 8 H15"),
+    LINK("M6 5 L8 3 A3.5 3.5 0 0 1 13 8 L11 10 M10 11 L8 13 A3.5 3.5 0 0 1 3 8 L5 6 M5 11 L11 5"),
     SIDEBAR("M1 1 H15 V15 H1 Z M6 1 V15"),
     LAYERS("M0 5 L8 1 L16 5 L8 9 Z M0 8 L8 12 L16 8 M0 11 L8 15 L16 11"),
     MAIL("M2 2 H14 Q16 2 16 4 V12 Q16 14 14 14 H2 Q0 14 0 12 V4 Q0 2 2 2 Z M1 4 L8 9 L15 4"),
@@ -56,6 +60,8 @@ enum Glyph {
     private final String path;
 
     Glyph(String path) { this.path = path; }
+
+    String path() { return path; }
 
     SVGPath icon() {
         var shape = new SVGPath();
