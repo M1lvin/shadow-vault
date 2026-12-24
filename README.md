@@ -1,184 +1,76 @@
-# SHADOW VAULT
+# Shadow Vault
 
-Локальный менеджер паролей и защищённых заметок для одного владельца на Windows 10/11. Учебный проект на Java 25, JavaFX 25 и SQLite с AES-256-GCM. В версии `0.1.0-SNAPSHOT` доступны логины, категории, заметки, генератор, локальная проверка паролей и резервное копирование. Тема предложена для Java Capstone и пока требует согласования.
+Shadow Vault is a desktop password manager for one Windows user. It stores logins and private notes locally. Shadow Map shows which accounts depend on another account for sign-in or recovery.
 
-В текущих исходниках есть [Shadow Map](#shadow-map), настраиваемый Dashboard, избранное, настройка категорий, десять тем, изменяемые панели и поиск по командам и записям. Опубликованный установщик v1.0.0 содержит более раннюю версию. Для проверки нового интерфейса используйте [запуск из исходников](#запуск-из-исходников) или соберите локальную версию EXE.
+**Egembergenov Dastan, SE**
 
-![Dashboard с избранным, последними изменениями и сводкой проверки](docs/screenshots/glass-dashboard.png)
+Java Programming Language, Fall 2026
 
-[Создание аккаунта](docs/screenshots/glass-register.png) · [Логин](docs/screenshots/glass-items.png) · [Категории](docs/screenshots/glass-categories.png) · [Заметки](docs/screenshots/p0-notes.png) · [Проверки](TESTING.md) · [Безопасность](SECURITY.md)
+[Illustrated user guide](docs/capstone/Shadow-Vault-User-Guide.pdf) · [Screencast and narration](docs/capstone/Screencast.md) · [Project overview](docs/capstone/Project-Overview.pdf) · [AI use log](AI_LOG.md) · [Russian reference](README.ru.md)
 
-## Установка на Windows x64
+![Shadow Map shows accounts affected by losing access to a fictional mailbox](docs/screenshots/shadow-impact.png)
 
-1. Скачайте установщик и файл контрольной суммы со страницы [GitHub Release v1.0.0](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0). Сравните SHA-256 скачанного EXE с опубликованным значением. [Скачать EXE](https://github.com/M1lvin/shadow-vault/releases/download/v1.0.0/SHADOW-VAULT-1.0.0.exe) · [Скачать SHA-256](https://github.com/M1lvin/shadow-vault/releases/download/v1.0.0/SHADOW-VAULT-1.0.0.exe.sha256)
-2. Запустите `SHADOW-VAULT-1.0.0.exe`. Установка выполняется для текущего пользователя. Java входит в комплект. Установщик не подписан Authenticode.
-3. Откройте **SHADOW VAULT** через меню «Пуск» или ярлык на рабочем столе.
-4. Для удаления закройте приложение и выберите **SHADOW VAULT** в параметрах установленных приложений Windows. Переустановка сохраняет базу в `%USERPROFILE%\.shadowvault\vault.db`. Для переноса на другой компьютер создайте отдельную копию через **Backup & restore**.
+## Which version should I run?
 
-```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\SHADOW-VAULT-1.0.0.exe'
-```
+- **Capstone 1.6.0** is the local submission build. It includes the updated Shadow Map, dashboard and Black Glass interface. Only the master password can unlock this edition. Run the commands below with `-Pcapstone` to reproduce it.
+- **Personal 1.6.0** is the default development build. It also supports optional device links with a PIN. Enrollment saves an encrypted key envelope outside SQLite. Capstone disables the enrollment and unlock paths, including for existing links. Keep the master password available.
+- **[GitHub Release v1.0.0](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0)** is the earlier public Windows installer with its checksum. It predates Shadow Map and the current interface. It cannot open a database upgraded by saving a map link. Keep an independent backup before upgrading. Do not use the old installer to demonstrate the new features.
 
-### Сборка EXE
+## Install and try the app
 
-На Windows x64 понадобятся PowerShell 7, полный OpenJDK 25 x64, подходящий для распространения, и WiX. Проверенная конфигурация использует Eclipse Temurin 25.0.5.1+2 и WiX 3.14.1. Распакуйте оба архива и укажите пути. [Eclipse Temurin 25](https://adoptium.net/temurin/releases/?version=25) · [WiX 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm)
+Use the Windows x64 installer for the edition you intend to run. Compare its SHA-256 digest with the accompanying checksum before installation. The installer is unsigned. It includes Java and creates Start menu and desktop shortcuts. Close older versions before using the same Windows profile.
 
-```powershell
-.\mvnw.cmd clean verify
-.\scripts\package-windows.ps1 -JdkHome 'C:\Tools\jdk-25.0.5.1+2' -WixHome 'C:\Tools\wix314'
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\dist\windows-x64\SHADOW VAULT-1.0.0.exe'
-```
+1. Launch the app and create an owner with a username and a unique master password of at least eight characters. Sign in, choose a theme and follow the tour.
+2. Open **All items** to create, inspect, edit or delete a login. Search by title or website. Create secure notes and organize both kinds of record with favorites and categories.
+3. **Generator** creates a password draft. **Security center** identifies weak or reused passwords locally. **Dashboard** summarizes the vault. Add, move or hide blocks in **Settings**.
+4. In **Shadow Map**, choose **Try demo** and select **Simulate loss**. To map your own logins, add a link from the provider to a dependent account. The first link upgrades the database to schema version 2.
+5. Use **Backup & restore** to create a separate file. Confirm the filename and date before replacing the vault. After a restore, sign in with the credentials from the backup. The app saves a local `before-restore-*.db` copy first. A backup cannot recover a forgotten master password.
+6. Press **Ctrl+L** to lock the vault. The app discards unsaved drafts. To uninstall, use Windows Settings under Apps. Uninstalling leaves the database in the Windows profile.
 
-Скрипт собирает образ через `jpackage`, добавляет JavaFX и SQLite JDBC и сохраняет EXE и его контрольную сумму в `dist/windows-x64`. Версия установщика задаётся параметром `-Version`. Для повторной сборки той же версии используйте другой `-OutputDirectory`. Подпись Authenticode для этой сборки не настроена. [Документация jpackage](https://docs.oracle.com/en/java/javase/25/docs/specs/man/jpackage.html)
+![Dashboard and local password summary](docs/screenshots/glass-dashboard.png)
 
-## Запуск из исходников
+## Build and run
 
-Нужны JDK 25 в PATH или JAVA_HOME и графический рабочий стол. При первой сборке нужен интернет для загрузки Maven и зависимостей. Приложение работает локально, без сервера и сетевых запросов. JavaFX SDK и отдельный SQLite устанавливать не нужно.
-
-В PowerShell из корня проекта запустите следующие команды.
+Use a full JDK 25, a graphical desktop and the committed Maven Wrapper. Maven downloads JavaFX 25 and the SQLite JDBC driver on the first build. The tests use disposable profiles and real password derivation settings. On Windows, run these commands from the repository root.
 
 ```powershell
-java -version
-.\mvnw.cmd clean verify
-.\mvnw.cmd javafx:run
+.\mvnw.cmd -Pcapstone clean verify
+.\mvnw.cmd -Pcapstone javafx:run
 ```
 
-Для Unix предусмотрены `./mvnw clean verify` и `./mvnw javafx:run`. Проверенная платформа указана в [TESTING.md](TESTING.md). [Maven Wrapper](https://maven.apache.org/tools/wrapper/) 3.3.4 загружает Maven 3.9.11 и проверяет SHA-256 архива. Полная сборка открывает тестовые окна JavaFX, которые закрываются сами. Полученный JAR требует зависимостей.
+On Unix use `./mvnw -Pcapstone clean verify` and `./mvnw -Pcapstone javafx:run`. Omit `-Pcapstone` to test or run Personal. Use a clean build when changing editions. Never use your real vault for a demonstration or restore test.
 
-## Первая запись
+## Build the Windows installer
 
-На [экране входа](docs/screenshots/glass-unlock.png) кнопка **Show** на время показывает мастер-пароль. **Hide** или **Esc** сразу скрывает его. При сворачивании или переключении на другое окно пароль тоже скрывается. Если система сообщает о включённом Caps Lock, при вводе появится [предупреждение](docs/screenshots/p2-caps.png).
+Use PowerShell 7, a redistributable OpenJDK 25 x64 with jpackage and WiX. The tested tools are Temurin 25.0.5.1+2 and WiX 3.14.1. Replace the paths with your local installations. Choose a fresh output folder each time.
 
-При первом входе на устройстве открывается [выбор темы](docs/screenshots/glass-theme.png). По умолчанию выбрана **Black Glass**. Выберите один из десяти вариантов и нажмите **Continue**. **Skip**, Escape или закрытие окна сохранят исходную тему. В обоих случаях откроется Dashboard. Повторно выбор темы автоматически не появится.
+```powershell
+$env:JAVA_HOME = 'C:\Tools\jdk-25.0.5.1+2'
+.\mvnw.cmd -Pcapstone clean verify
+.\scripts\package-windows.ps1 -Capstone -WixHome 'C:\Tools\wix314' -OutputDirectory 'dist/capstone-1.6.0'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\dist\capstone-1.6.0\SHADOW VAULT-1.6.0.exe'
+```
 
-После выбора темы при первом входе откроется [короткий тур](docs/screenshots/glass-tour.png). Следуйте стрелкам, чтобы узнать, где добавить логин, найти заметки, выполнить поиск, создать пароль, сделать резервную копию и заблокировать хранилище. Нажатие подсвеченной кнопки завершает тур и выполняет её действие. Например, **New login** открывает пустую форму. Запись появится только после **Save item**.
+The packaging script checks the edition in the JAR before bundling Java. A separate Windows user account with no previous Shadow Vault installation or shortcuts is suitable for the following automated installation test. It installs and removes the test app twice. The database lives under a temporary home folder.
 
-Переключайте подсказки через **Back** и **Next** или стрелками ← и →. Нажмите **Skip tour** или **Esc**, чтобы пропустить. После завершения или пропуска тур можно снова открыть через **Quick tour** внизу боковой панели или через **Ctrl+K → Quick tour**. На устройстве, где предыдущий тур уже пройден, используйте тот же способ.
+```powershell
+.\scripts\test-windows-installer.ps1 -Installer '.\dist\capstone-1.6.0\SHADOW VAULT-1.6.0.exe' -ExpectedEdition capstone
+```
 
-Остальные параметры доступны в **Settings**. Для последовательной настройки четырёх разделов нажмите **Guided setup**.
+For the separate clean-machine check, install the EXE on Windows without a JDK or JRE, create a fictional account, close and reopen the app, verify the record and uninstall.
 
-1. В **Create your vault** задайте имя и дважды введите мастер-пароль длиной от 8 символов. После создания аккаунта выполните обычный вход.
-2. В **All items** нажмите **New login**. Задайте Title, Login и Password. Выберите категорию или оставьте Uncategorized. Website и Note необязательны.
-3. Нажмите **Save item**. Под заголовком записи в таблице появится логин. Если включён показ сайтов, рядом будет адрес. На узком экране выберите её и нажмите **View item** или Enter. По умолчанию пароль скрыт. **Show** раскрывает его и запускает обратный отсчёт. Нажмите **Hide**, чтобы скрыть пароль раньше.
-4. В режиме с карточкой справа таблица по умолчанию показывает только список записей. Можно включить **Settings → Workspace → Keep category and date columns** и расширить окно. Наведите указатель на дату в столбце **Updated**, чтобы увидеть даты создания и последнего изменения. Поиск работает по заголовкам обоих типов и сайтам логинов. Категории слева показывают число записей по группам в выбранном разделе. Счётчик у заголовка учитывает фильтры. **All items** сбрасывает поиск.
-5. **Edit item** открывает редактор. Нажмите **⋯ → Delete…** и подтвердите удаление, если оно необходимо. Кнопка с замком рядом с профилем или **Ctrl+L** закрывает сессию. После пяти неудачных входов действует блокировка на 30 секунд.
+## Storage and security
 
-В приложение включён шрифт [Inter 4.1](https://github.com/rsms/inter/releases/tag/v4.1) с [лицензией SIL Open Font License](src/main/resources/kg/ecla/shadowvault/fonts/Inter-LICENSE.txt). Устанавливать его в Windows отдельно не требуется.
+The Windows database lives at `%USERPROFILE%\.shadowvault\vault.db`. FXML controllers delegate work to services. Database access objects use JDBC parameters and encrypt private fields. SQLite enables foreign keys on each connection. The item list uses a LEFT JOIN so items remain visible after a category disappears.
 
-## Как настроить рабочее место
+| Table | Purpose and key columns |
+|---|---|
+| users | One owner. Username, salted PBKDF2 verifier, separate key salt, iteration counts, failure counter and lock deadline. |
+| categories | Unique name and optional description for each numeric category ID. |
+| vault_entries | UUID, login or note type, title, website, dates, encrypted login, password and note, format version. Deleting a category sets category_id to NULL. |
+| activity_log | An owner ID references users. The app records account creation with a timestamp. |
+| account_links | The first link creates this table. Each row contains a UUID, encrypted link and format version. The link contains the provider, dependent account and access type. |
 
-- **Ctrl+B** или кнопка рядом с логотипом сворачивает [боковую панель до значков](docs/screenshots/p1-columns.png) и раскрывает её обратно. Наведите указатель на значок для подсказки. Лупа переводит фокус в поиск, папка открывает категории, логотип возвращает полную панель.
-- Потяните за разделитель справа от меню или слева от карточки записи. Можно выбрать разделитель клавишей Tab и менять ширину стрелками. Двойной щелчок или Home возвращает исходную ширину. Размеры и состояние панели сохраняются на этом устройстве.
-- Щёлкните правой кнопкой по записи в списке, чтобы открыть или изменить её, добавить в избранное или удалить с подтверждением.
-- В [All items](docs/screenshots/glass-items.png), [Favorites и Recent](docs/screenshots/glass-dashboard.png) наведите указатель на строку логина или откройте её контекстное меню. Когда строка в фокусе, `Ctrl+C` копирует пароль, `Ctrl+Shift+C` копирует логин. Кольцо внизу показывает оставшееся время до условной очистки буфера. По умолчанию это 20 секунд, срок можно менять в настройках.
-- В карточке **Open website** передаёт корректный адрес HTTP или HTTPS браузеру по умолчанию. Рядом можно скопировать адрес. У пустых полей кнопки копирования скрыты.
+The Capstone session derives its AES key from the password and a separate random salt. Logout clears the application’s key buffer. AES-GCM uses a fresh IV for each protected value. Titles, website addresses, category metadata and dates remain readable. Clipboard clearing is conditional and cannot remove Windows clipboard history. The backup contains the encrypted fields and readable metadata. Store copies carefully.
 
-## Главная страница и избранное
-
-В новом профиле после выбора темы открывается [Dashboard](docs/screenshots/glass-empty.png). Если у вас уже сохранены настройки, откройте **Dashboard** слева или выберите **Settings → Workspace → After sign-in → Dashboard** и нажмите **Save changes**.
-
-- В стандартной раскладке кнопки в компактной строке приветствия открывают все логины, заметки или избранное. Количество записей видно в подсказках. Начните печатать в **Search vault**, чтобы перейти в список с результатами. Нажмите на элемент в **Favorites** или **Recent**, чтобы открыть его карточку. На главном экране можно сразу создать логин или заметку.
-- Нажмите звёздочку в [строке или карточке записи](docs/screenshots/glass-items.png). Золотая звезда означает, что запись в избранном. Пункт **Favorites** в боковом меню открывает избранное. Повторное нажатие возвращает к общему списку. Удаление звёздочки сохраняет запись.
-- **Security center** показывает результат локальной проверки. Зелёная часть круга соответствует числу логинов без замечаний, розовая — с замечаниями. Количество повторов уже входит в число отмеченных логинов. **Review security** открывает причины.
-- **Vault backup** показывает предупреждение, пока на устройстве нет сведений об успешной копии. После создания копии здесь отображается дата. Приложение не хранит путь к копии и не следит за её последующим перемещением или удалением.
-
-### Как изменить Dashboard
-
-Откройте **Settings → Dashboard layout** из любого раздела. На главной странице остаётся сочетание **Ctrl+K → Customize dashboard**. Сохранение раскладки и сохранение остальных настроек независимы.
-
-![Редактор раскладки Dashboard](docs/screenshots/p1-layout.png)
-
-Можно начать со своей раскладки или выбрать один из четырёх шаблонов. **Classic** возвращает семь стандартных блоков. **Focus** оставляет недавние записи, избранное и быстрые действия. **Security** показывает проверку паролей, резервную копию, быстрые действия и счётчики логинов и заметок. **Organize** ставит категории на первое место и переносит счётчики вниз.
-
-1. Перетаскивайте блоки за область с точками или нажимайте стрелки, которые появляются при наведении и фокусе. Кнопки быстрого перехода можно переставлять внутри ряда и переносить весь ряд вниз через **Move to bottom**. **Move to top** возвращает его наверх.
-2. Основные блоки можно перемещать внутри колонки и между колонками. Если освободить колонку, соседняя займёт всю ширину.
-3. Нажмите **×**, чтобы скрыть блок. В разделе **Add blocks** нажмите **+** рядом с названием или перетащите блок на нужное место. Записи, категории и звёздочки сохраняются. Если скрыть всё, в центре Dashboard появится кнопка **Add blocks**.
-4. В редакторе **Ctrl+Z** отменяет последнее изменение, **Ctrl+Y** или **Ctrl+Shift+Z** возвращает его. История хранит до 50 шагов, включая выбор шаблона и сброс.
-5. Нажмите [Preview](docs/screenshots/dashboard-preview.png). В этом режиме можно прокрутить страницу, но действия на карточках отключены. **Back to editor** или **Esc** возвращает к черновику.
-6. Нажмите **Save layout** в редакторе или предпросмотре. **Cancel** отменяет все правки. Чтобы вернуть исходный вид, выберите **Reset layout → Save layout**. Раскладка хранится на устройстве и сохраняется после перезапуска и восстановления базы.
-
-Всего доступно девять блоков. В дополнение к семи исходным можно включить **Quick actions** для открытия генератора, создания категории и блокировки хранилища. Блок **Categories** открывает первые три категории в порядке боковой панели. **Manage** ведёт ко всему списку. [Пример с обоими блоками и кнопками быстрого перехода внизу](docs/screenshots/dashboard-personal.png).
-
-## Настройка под себя
-
-В новом профиле включена **Black Glass** с синим акцентом. На [экране входа](docs/screenshots/glass-unlock.png) форма расположена по центру под диском сейфа. В [All items](docs/screenshots/glass-items.png) слева доступны четыре быстрых перехода, в центре находится список, а справа открывается выбранная запись. Ширину панелей можно менять мышью или стрелками на разделителе.
-
-Сохранённые темы остаются прежними. Чтобы перейти на чёрную тему, откройте [Settings → Appearance](docs/screenshots/glass-settings.png), выберите **Black Glass** и нажмите **Save changes**. Переключатель **Glass backdrop** убирает кольца на экране входа и фоновую подсветку рабочего окна. Чтобы убрать движение блика на экране входа, отключите **Live scenery**. Пункт **Motion → Off** отключает и переходы.
-
-Нажмите **Settings** или **Ctrl+,**. Можно перейти на любую вкладку или нажать [Guided setup](docs/screenshots/preferences-compact.png), чтобы пройти четыре шага в отдельном окне. Мастер подхватит текущий выбор. В Appearance пробная строка показывает выбранный размер текста и высоту записи. В конце мастера можно сверить тему, стартовый раздел и время автоматической блокировки и скрытия паролей. **Save changes** сохраняет настройки, **Cancel** отменяет предпросмотр. После **Reset to defaults** нажмите **Save changes**, чтобы подтвердить сброс.
-
-| Раздел | Возможности |
-| --- | --- |
-| [Appearance](docs/screenshots/glass-settings.png) | Темы Black Glass, Obsidian, Midnight, Graphite, Pearl, Emerald, Aurora, Dusk, Glacier и Solstice. Цвет темы или один из пяти акцентов, углы, текст 13–17 px, фон, три плотности списка и анимации Glide, Fade или Off. В Glide переключатель Live scenery включает мягкую подсветку иллюстрации при входе и в мастере настройки. |
-| [Workspace](docs/screenshots/preferences-workspace.png) | Значок профиля, домашняя страница Dashboard, All items, Secure notes или Favorites, сортировка, автоматическое открытие деталей, показ столбцов категории и даты, адреса в строках и числа в боковой панели и быстрых переходах Dashboard. |
-| [Privacy](docs/screenshots/preferences-privacy.png) | Блокировка после 1–30 минут бездействия и по желанию при сворачивании, скрытие имени, время показа пароля и очистки буфера. |
-| [Generator](docs/screenshots/preferences-generator.png) | Начальная длина от 8 до 64 и хотя бы одна группа символов. В конкретном черновике можно выбрать другие значения. |
-
-В закрытом хранилище всегда требуется вход. Блокировка завершает сеанс и удаляет несохранённые черновики. За 30 секунд до автоматической блокировки под именем появляется обратный отсчёт. По умолчанию таймер равен 10 минутам. Общие настройки интерфейса сохраняются при восстановлении. Избранное, порядок недавних изменений за день, значки, цвета и расположение категорий, закрепления и отметка последней копии хранятся на этом устройстве отдельно от SQLite и сбрасываются после успешного восстановления. Даты создания и изменения записей имеют точность до дня.
-
-**Ctrl+K** открывает [Command palette](docs/screenshots/p1-palette.png). Введите название команды, сочетание клавиш, категорию, заголовок записи или адрес сайта. Выберите результат стрелками в группах **Items** и **Actions** и нажмите Enter. Для строки логина **Ctrl+C** копирует пароль, **Ctrl+Shift+C** копирует логин. Если в поиске выделен текст, **Ctrl+C** копирует выделение. Поиск по записям показывает до 12 совпадений. Escape закрывает меню. **Ctrl+F** переводит фокус в поиск. В списке **Ctrl+N** создаёт запись текущего типа, **Ctrl+Shift+N** открывает новую заметку.
-
-[Вход в тёмной теме](docs/screenshots/glass-unlock.png) · [Вход в Pearl](docs/screenshots/p2-pearl.png) · [Dusk](docs/screenshots/dusk-workspace.png) · [Glacier](docs/screenshots/glacier.png) · [Solstice](docs/screenshots/solstice-workspace.png) · [Без пейзажа](docs/screenshots/simple-header.png)
-
-## Категории и заметки
-
-- Нажмите **+** рядом с **Filter by** или выберите **Categories → New category**, чтобы создать свою категорию. Имя может содержать до 64 символов, описание — до 500.
-- Новое хранилище начинается с **Personal**, **Work** и **Education**. Любую категорию можно изменить или удалить в **Categories**. При удалении записи остаются в **Uncategorized**. Этот фильтр показывает записи без категории. В существующей базе все категории сохраняются.
-- Нажмите правой кнопкой по категории в боковой панели. **Pin to top** закрепляет её вверху, **Unpin** возвращает в обычный порядок. **Rename…** и **Delete…** открывают редактор и подтверждение удаления. В [Customize…](docs/screenshots/customize.png) можно выбрать значок и цвет. Первый вариант в каждом ряду включает автоматический подбор.
-- Чтобы изменить порядок, перетащите категорию в боковой панели на другую категорию или используйте **Move up** и **Move down**. Закреплённые и обычные категории сортируются отдельно.
-- Пустые стартовые **Finance** и **Social** из старых версий остаются в **Categories** и в выпадающем фильтре. В боковой панели они появятся, когда в них будут записи. **Uncategorized** появляется в боковой панели, когда в выбранном разделе есть записи без категории или когда выбран этот фильтр.
-- В **Secure notes → New note** введите заголовок до 120 символов, выберите категорию и напишите текст до 8192 символов. Нажмите **Save note**. Для изменения выберите **Edit note**. Enter в тексте создаёт строку, Ctrl+Enter сохраняет, Escape отменяет редактирование.
-- Поиск в **Secure notes** проверяет только заголовки. Текст зашифрован. В **All items** заметки отмечены зелёным значком документа, логины — первой буквой названия.
-
-Используйте вымышленные данные. Восстановления мастер-пароля нет. В базе открыты заголовки, адреса сайтов, имена и описания категорий и технические метаданные. Поиск в текущих исходниках не зависит от регистра русских и латинских букв. Запрос «мой план» находит «Мой план», даже если буква «й» записана двумя символами Unicode. Знаки `%` и `_` ищутся буквально.
-
-## Генератор и проверка паролей
-
-- В **Generator** задайте длину 8–64 ползунком, кнопками или вручную. Выберите группы символов. Опция **Exclude similar characters** убирает `0 O o 1 I l`. Оценка в битах учитывает выбранные группы и исключения. После **Generate** пароль виден до истечения таймера показа. Кнопка **Hide** скрывает его сразу. Изменение правил сбрасывает результат. **Use in new login** открывает новый черновик. В редакторе **Use password** подставляет пароль в текущий черновик. Сохранение происходит только после **Save item**.
-- В **Security center** используйте **All**, **Weak** и **Reused** для фильтрации замечаний. Один логин может попасть в обе группы. **Open item** показывает карточку. **Change password** открывает редактор с фокусом на пароле. После сохранения отчёт обновится. **Refresh** позволяет повторить проверку вручную.
-- Кнопка с двумя квадратами рядом с логином или паролем копирует это поле. При наведении видна подсказка **Copy login** или **Copy password**. В генераторе можно скопировать результат. При сворачивании окна показанный пароль сразу скрывается, даже если блокировка при сворачивании выключена. Если приложение всё ещё владеет тем же содержимым, приложение пытается очистить буфер через выбранные 5–60 секунд (по умолчанию 20) или при выходе. История Windows и сторонние менеджеры буфера могут сохранить копию. Подробнее в [SECURITY.md](SECURITY.md).
-
-[Generator](docs/screenshots/glass-generator.png) · [Security center](docs/screenshots/glass-security.png) · [Генератор в редакторе](docs/screenshots/generator-dialog.png)
-
-## Shadow Map
-
-Откройте **Shadow Map** на боковой панели или нажмите `Ctrl+M`. На карте видны сохранённые логины. В качестве примера возьмём почту, через которую вы входите в облако. Если облако помогает восстановить доступ к другому сервису, у почты появится и косвенная связь с ним.
-
-![Карта вымышленных аккаунтов в Black Glass](docs/screenshots/shadow-map.png)
-
-1. Сохраните два логина. Выберите почту и нажмите **New link**. В поле **Provider** оставьте почту, в **Access type** выберите **Sign-in**, в **Dependent account** выберите облако. Проверьте фразу с направлением связи и нажмите **Save link**. Для восстановления используйте **Recovery**.
-2. Сплошная стрелка показывает вход, пунктирная — восстановление. Галочка означает, что текущая локальная проверка пароля не выявила замечаний. Восклицательный знак указывает на проблему. Выберите аккаунт для пояснения. Двойной щелчок или `Enter` открывает его карточку.
-3. Нажмите **Simulate loss**. Карта выделит аккаунты, на доступ к которым может повлиять потеря выбранной записи. Учитываются только связи, которые вы указали вручную. Возможны другие способы входа. Симуляция ничего не меняет в записях или на сайтах.
-4. Перетаскивайте карту мышью, масштабируйте колёсиком или кнопками. `0` показывает карту целиком. На карте стрелки клавиатуры переключают аккаунты. `Ctrl+F` ищет по названию, `Enter` переходит к следующему совпадению. Крестик рядом со связью после подтверждения удалит только её.
-
-**Совместимость.** Перед сохранением первой связи сделайте копию через **Backup & restore**, если планируете пользоваться старой версией. Просмотр карты оставляет прежний формат. Первая связь переводит SQLite в версию схемы 2. Старые сборки такой файл не откроют даже после удаления всех связей. В новой версии можно восстановить копии обеих схем.
-
-[Пример добавления связи](docs/screenshots/shadow-link.png) · [Пример симуляции](docs/screenshots/shadow-impact.png)
-
-## Резервное копирование и восстановление
-
-Для уже созданного хранилища доступно [восстановление с экрана входа](docs/screenshots/p2-restore.png). Нажмите **Restore backup**, выберите файл и сверьте имя, дату изменения и размер. Введите имя и мастер-пароль **текущего** владельца и нажмите **Replace current vault**. Отмена доступна через **Cancel**. После успешной замены войдите с данными владельца **копии**. Восстановление не сбрасывает забытый мастер-пароль.
-
-Открытое хранилище позволяет создать и восстановить копию из бокового меню.
-
-1. После входа откройте **Backup & restore → Create backup** и выберите отдельный файл `.db`. Для резервной копии используйте папку, в которой вы храните копии документов. Приложение не позволяет заменить рабочую базу и свои файлы настроек.
-2. Для восстановления выберите **Choose backup to restore** и укажите копию, созданную приложением. Приложение проверит файл перед подтверждением.
-3. Сверьте имя, дату изменения и размер файла. Нажмите **Cancel** для отмены или **Replace vault** для восстановления. Перед заменой приложение автоматически сохранит текущую базу рядом с `vault.db` в файле `before-restore-*.db`.
-4. После успешной замены войдите с именем и мастер-паролем из восстановленной копии. Чтобы вернуться к прежним данным, выберите сохранённый файл `before-restore-*.db` в том же диалоге. Для входа после возврата понадобятся прежние данные владельца.
-
-В копии зашифрованные поля сохраняются в исходном виде. Заголовки и другие открытые метаданные видны в файле. Храните копии в месте с ограниченным доступом. [Диалог восстановления](docs/screenshots/p0-restore.png) · [Проверка и откат](SECURITY.md#резервное-копирование-и-восстановление)
-
-## Как устроен проект
-
-Рабочий файл создаётся при первом запуске в `%USERPROFILE%\.shadowvault\vault.db` на стандартной Windows. В Java используется `user.home`. Если существующий файл пуст или база исчезла во время работы, приложение сообщает об ошибке. Сохраните имеющиеся файлы и проверьте путь к базе, прежде чем продолжить. Пароли и базы нельзя коммитить.
-
-| Таблица | Назначение |
-| --- | --- |
-| users | Единственный владелец с id = 1. Проверочное значение, отдельная соль ключа, параметры KDF и блокировка. |
-| categories | Уникальные категории. При удалении категории её записи переходят в Uncategorized. |
-| vault_entries | Общая таблица LOGIN и NOTE. UUID, тип, внешний ключ category_id, название, сайт, три зашифрованных поля, версия формата и даты. |
-| activity_log | Внешний ключ user_id, тип события и время. Сейчас записывается создание аккаунта. |
-
-Исходники находятся в [kg.ecla.shadowvault](src/main/java/kg/ecla/shadowvault). Начните с Launcher, App и AppContext, затем проследите вызов из VaultController в VaultService и EntryDao. В db находятся соединения, миграция и SQL. В security находятся PasswordHasher, Crypto и Session. [FXML и CSS](src/main/resources/kg/ecla/shadowvault) загружаются из classpath.
-
-[Требования и статус](REQUIREMENTS.md) · [Дизайн](DESIGN_SYSTEM.md) · [Журнал ИИ](AI_LOG.md) · [Лицензия MIT](LICENSE)
+[Implementation](src/main/java/kg/ecla/shadowvault) · [FXML views](src/main/resources/kg/ecla/shadowvault/fxml) · [Tests](src/test/java/kg/ecla/shadowvault) · [Test record](TESTING.md) · [Security notes](SECURITY.md) · [License](LICENSE)
