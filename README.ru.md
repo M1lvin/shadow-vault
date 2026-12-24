@@ -2,9 +2,9 @@
 
 Локальный менеджер паролей и защищённых заметок для одного владельца на Windows 10/11. Учебный проект на Java 25, JavaFX 25 и SQLite с AES-256-GCM. В версии `1.6.0` доступны логины, категории, заметки, генератор, локальная проверка паролей и резервное копирование. Тема предложена для Java Capstone и пока требует согласования.
 
-В [Capstone 1.6.0](https://github.com/M1lvin/shadow-vault/releases/tag/v1.6.0) есть [Shadow Map](#shadow-map), настраиваемый Dashboard, избранное, категории, десять тем и поиск по командам и записям. В этой сборке вход доступен только по мастер-паролю. Для дополнительных способов входа используйте [запуск Personal из исходников](#запуск-из-исходников).
+В [релиз v1.0.0](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0) входит сборка Capstone 1.6.0 из видео и руководства. В ней есть [Shadow Map](#shadow-map), настраиваемый Dashboard, избранное, категории, десять тем и поиск по командам и записям. В этой сборке вход доступен только по мастер-паролю. Для дополнительных способов входа используйте [запуск Personal из исходников](#запуск-из-исходников).
 
-[Посмотреть демонстрацию на английском языке](https://drive.google.com/file/d/1zJJMmhB2APzLqL9qiEh7nimhDcFE4mkL/view?usp=drivesdk) · [Руководство пользователя](docs/capstone/Shadow-Vault-User-Guide.pdf) · [Первый релиз v1.0.0](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0)
+[Посмотреть демонстрацию на английском языке](https://drive.google.com/file/d/1zJJMmhB2APzLqL9qiEh7nimhDcFE4mkL/view?usp=drivesdk) · [Руководство пользователя](docs/capstone/Shadow-Vault-User-Guide.pdf) · [Релиз для сдачи v1.0.0](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0)
 
 ![Dashboard с избранным, последними изменениями и сводкой проверки](docs/screenshots/glass-dashboard.png)
 
@@ -12,15 +12,15 @@
 
 ## Установка на Windows x64
 
-Перед обновлением сохраните резервную копию базы и закройте приложение. При сохранении первой связи в Shadow Map база обновится до схемы 2. Старая версия v1.0.0 такую базу не откроет.
+Перед обновлением сохраните резервную копию базы и закройте приложение. При сохранении первой связи в Shadow Map база обновится до схемы 2. Сборки без Shadow Map такую базу не откроют. Если вы раньше скачивали установщик по этому тегу, используйте новый файл Capstone по ссылке ниже.
 
-1. Скачайте [установщик Capstone](https://github.com/M1lvin/shadow-vault/releases/download/v1.6.0/SHADOW-VAULT-1.6.0.exe) и [файл SHA-256](https://github.com/M1lvin/shadow-vault/releases/download/v1.6.0/SHADOW-VAULT-1.6.0.exe.sha256). Сравните SHA-256 скачанного EXE с опубликованным значением.
-2. Запустите `SHADOW-VAULT-1.6.0.exe`. Установка выполняется для текущего пользователя. Java входит в комплект. Установщик не подписан Authenticode.
+1. Скачайте [установщик Capstone](https://github.com/M1lvin/shadow-vault/releases/download/v1.0.0/SHADOW-VAULT-Capstone-v1.0.0.exe) и [файл SHA-256](https://github.com/M1lvin/shadow-vault/releases/download/v1.0.0/SHADOW-VAULT-Capstone-v1.0.0.exe.sha256). Сравните SHA-256 скачанного EXE с опубликованным значением.
+2. Запустите `SHADOW-VAULT-Capstone-v1.0.0.exe`. Установка выполняется для текущего пользователя. Java входит в комплект. Установщик не подписан Authenticode.
 3. Откройте **SHADOW VAULT** через меню «Пуск» или ярлык на рабочем столе.
 4. Для удаления закройте приложение и выберите **SHADOW VAULT** в параметрах установленных приложений Windows. Переустановка сохраняет базу в `%USERPROFILE%\.shadowvault\vault.db`. Для переноса на другой компьютер создайте отдельную копию через **Backup & restore**.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\SHADOW-VAULT-1.6.0.exe'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\SHADOW-VAULT-Capstone-v1.0.0.exe'
 ```
 
 ### Сборка EXE

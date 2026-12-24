@@ -468,3 +468,29 @@ Used to prepare the Windows build, verify it, document the application and prepa
 **Decisions.** Kept the original v1.0.0 release named in the project brief. Prepared a separate v1.6.0 release for the tested Windows Capstone build with its own SHA-256 file. Updated the English and Russian READMEs, screencast page and submission notes in the last unpublished documentation commit. The video stays on Drive. No recording or installer was added to the Git tree.
 
 **Issues and checks.** Git needed the repository owner's account selected explicitly. The first EXE upload timed out, so the draft was checked before retrying. The installer hash matched the packaging record. All 131 source and build files matched the tested source archive after normalizing line endings. The owner enabled read-only access to the video after browser automation stopped. Verified the Drive permission, the video checksum and the anonymous link response. Checked the ten-page guide and nine-slide presentation against the brief. The checks do not establish a Moodle submission, approval of the topic or a live defense.
+
+## Moodle submission instructions, 24 December 2026
+
+**Tool and purpose.** OpenAI. (2026). *Codex* (GPT-6) [AI coding assistant]. https://openai.com/codex/
+
+**Owner request.** «как надо сдавать в мудл распиши требования как именно сдать в мудл»
+
+**Decisions and checks.** Compared section 5 and Appendix B of the instructor's PDF with the project notes. Prepared a local link list distinguishing the required v1.0.0 tag from the v1.6.0 demonstration. Local Git history showed 53 commits across eight author dates. The Moodle form, deadline and acceptance of the newer release were not verified. Nothing was submitted.
+
+## 24 December 2026 · Capstone compliance review
+
+**Tool and purpose.** OpenAI. (2026). *Codex* (GPT-6) [AI coding assistant]. https://openai.com/codex/
+
+**Owner request.** «точно я все требования прохожу кроме как на протяжении 10 дней делать коммиты»
+
+**Review and corrections.** Rechecked sections 3 to 8 and Appendix B against published revision a186659, the test record, guide and selected frames of the narrated demo. The earlier submission recommendation did not establish full compliance. The sign-in view permits inspection of an external backup before login, although replacement still requires current credentials. The transaction path enables SQLite foreign keys. Auxiliary connections for backup and validation do not explicitly enable them. The validator separately checks references. The original release and demonstration use different versions.
+
+**Limits.** Verified the two remote tags and counted 53 commits on eight dates. The recorded installation excluded system Java from PATH on a machine with a JDK. The walkthrough uses timed captures and a preselected backup path. A clean machine test, timely milestone submissions, live demonstration and individual code defense remain unconfirmed. No application changes, new test run or publication for this review.
+
+## 24 December 2026 · Single Capstone release
+
+**Tool and purpose.** OpenAI. (2026). *Codex* (GPT-6) [AI coding assistant]. https://openai.com/codex/
+
+**Owner request.** Keep only the latest Windows release, name it v1.0.0 for the course, and push the changes before the owner submits to Moodle.
+
+**Decisions and checks.** The previous v1.0.0 tag identified an older build. Saved both release descriptions and verified local copies of all four assets against the GitHub digests. Verified a Git bundle with both original tags and the main branch. Prepared the new v1.0.0 release using the tested Capstone 1.6.0 installer. The new download name distinguishes it from the earlier installer. The companion checksum names that file and retains the verified executable digest. Updated the release links in the documentation and local submission list. The application, installer bytes and narration are unchanged. No new installer test or Moodle submission was performed.

@@ -26,9 +26,9 @@ Generator доступен из навигации и редактора лог�
 
 EXE для Windows x64 и файл контрольной суммы доступны в [GitHub Release v1.0.0](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0).
 
-## Персонализация после v1.0.0
+## Персонализация после первой публикации
 
-В исходниках появились мастер после первого входа, четыре темы, настройки списка, приватности и генератора, анимации и быстрые действия. Локальные предпочтения сохраняются отдельно от SQLite. Релиз v1.0.0 остаётся прежним.
+В исходниках появились мастер после первого входа, четыре темы, настройки списка, приватности и генератора, анимации и быстрые действия. Локальные предпочтения сохраняются отдельно от SQLite. На этом этапе установщик ещё не обновлялся.
 
 ## Материалы и защита
 
@@ -88,12 +88,12 @@ EXE для Windows x64 и файл контрольной суммы досту�
 
 ## Shadow Map
 
-В исходниках появился локальный граф зависимостей аккаунтов с двумя типами связей и симуляцией потери доступа. Новая версия поддерживает копии схем 1 и 2. Первая запись связи требует новой версии для следующих запусков. Экран не входит в ранее опубликованный установщик v1.0.0.
+В исходниках появился локальный граф зависимостей аккаунтов с двумя типами связей и симуляцией потери доступа. Новая версия поддерживает копии схем 1 и 2. Первая запись связи требует новой версии для следующих запусков. Первоначальный установщик без Shadow Map не открывает базы со связями.
 
 В локальной версии добавлены режим ближайших связей Focus, разворачивание карты, подсветка пути и демонстрация на вымышленных аккаунтах. Эти изменения не требуют новой схемы хранения.
 
 ## 1.6.0 Capstone, 24 December 2026
 
-The [Windows Capstone package](https://github.com/M1lvin/shadow-vault/releases/tag/v1.6.0) and [narrated walkthrough](https://drive.google.com/file/d/1zJJMmhB2APzLqL9qiEh7nimhDcFE4mkL/view?usp=drivesdk) use master-password sign-in. The Personal edition retains optional device factors. The original [v1.0.0 release](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0) remains available for the course checklist.
+The [v1.0.0 submission release](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0) contains the tested 1.6.0 Windows installer. The Capstone build and [narrated walkthrough](https://drive.google.com/file/d/1zJJMmhB2APzLqL9qiEh7nimhDcFE4mkL/view?usp=drivesdk) use master-password sign-in. The Personal edition retains optional device factors.
 
-The installer passed the Windows install and reinstall checks with bundled Java. A separate run on a clean Windows system without Java remains open. Confirm the submission version with the instructor.
+The installer passed the Windows install and reinstall checks with bundled Java. A separate run on a clean Windows system without Java remains open.

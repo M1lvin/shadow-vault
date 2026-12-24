@@ -6,7 +6,7 @@ Shadow Vault is a desktop password manager for one Windows user. It stores login
 
 Java Programming Language, Fall 2026
 
-[Download for Windows x64](https://github.com/M1lvin/shadow-vault/releases/tag/v1.6.0) · [Watch the narrated demo (6 min 46 s)](https://drive.google.com/file/d/1zJJMmhB2APzLqL9qiEh7nimhDcFE4mkL/view?usp=drivesdk) · [Illustrated user guide](docs/capstone/Shadow-Vault-User-Guide.pdf)
+[Download v1.0.0 for Windows x64](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0) · [Watch the narrated demo (6 min 46 s)](https://drive.google.com/file/d/1zJJMmhB2APzLqL9qiEh7nimhDcFE4mkL/view?usp=drivesdk) · [Illustrated user guide](docs/capstone/Shadow-Vault-User-Guide.pdf)
 
 [Chapter timings and script](docs/capstone/Screencast.md) · [Project overview](docs/capstone/Project-Overview.pdf) · [AI use log](AI_LOG.md) · [Russian reference](README.ru.md)
 
@@ -14,19 +14,18 @@ Java Programming Language, Fall 2026
 
 ## Which version should I run?
 
-- **[Capstone 1.6.0](https://github.com/M1lvin/shadow-vault/releases/tag/v1.6.0)** is the Windows build shown in the video. It includes the updated Shadow Map, dashboard and Black Glass interface. Only the master password can unlock this edition. Run the commands below with `-Pcapstone` to reproduce it.
+- **[Capstone release v1.0.0](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0)** contains the verified Windows build 1.6.0 shown in the video and user guide. Windows displays the build number. It includes the updated Shadow Map, dashboard and Black Glass interface. Only the master password can unlock this edition. Run the commands below with `-Pcapstone` to reproduce it.
 - **Personal 1.6.0** is the default development build. It also supports optional device links with a PIN. Enrollment saves an encrypted key envelope outside SQLite. Capstone disables the enrollment and unlock paths, including for existing links. Keep the master password available.
-- **[GitHub Release v1.0.0](https://github.com/M1lvin/shadow-vault/releases/tag/v1.0.0)** is the earlier public Windows installer with its checksum. It predates Shadow Map and the current interface. It cannot open a database upgraded by saving a map link. Keep an independent backup before upgrading. Do not use the old installer to demonstrate the new features.
 
 ## Install and try the app
 
-Download the [Capstone installer](https://github.com/M1lvin/shadow-vault/releases/download/v1.6.0/SHADOW-VAULT-1.6.0.exe) and its [SHA-256 file](https://github.com/M1lvin/shadow-vault/releases/download/v1.6.0/SHADOW-VAULT-1.6.0.exe.sha256). Run the command below in the download folder and compare the hash with the checksum before installation.
+Download the [Capstone installer](https://github.com/M1lvin/shadow-vault/releases/download/v1.0.0/SHADOW-VAULT-Capstone-v1.0.0.exe) and its [SHA-256 file](https://github.com/M1lvin/shadow-vault/releases/download/v1.0.0/SHADOW-VAULT-Capstone-v1.0.0.exe.sha256). Run the command below in the download folder and compare the hash with the checksum before installation.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\SHADOW-VAULT-1.6.0.exe'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\SHADOW-VAULT-Capstone-v1.0.0.exe'
 ```
 
-The installer is unsigned. It includes Java and creates Start menu and desktop shortcuts. Back up your vault and close older versions before upgrading.
+The installer is unsigned. It includes Java and creates Start menu and desktop shortcuts. Back up your vault and close older versions before upgrading. If you downloaded an earlier installer under the same tag, use the Capstone file linked above. Builds without Shadow Map cannot open a database upgraded by saving a map link.
 
 1. Launch the app and create an owner with a username and a unique master password of at least eight characters. Sign in, choose a theme and follow the tour.
 2. Open **All items** to create, inspect, edit or delete a login. Search by title or website. Create secure notes and organize both kinds of record with favorites and categories.
