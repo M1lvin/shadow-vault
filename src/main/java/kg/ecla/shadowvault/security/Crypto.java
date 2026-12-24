@@ -7,6 +7,9 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.UUID;
 import javax.crypto.Cipher;
+import javax.crypto.AEADBadTagException;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -24,6 +27,7 @@ public final class Crypto implements AutoCloseable {
     }
 
     public static final int VERSION = 1;
+    public static final int WRAPPED_LENGTH = 12 + 32 + 16;
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
     private final SecureRandom random = new SecureRandom();
@@ -73,6 +77,16 @@ public final class Crypto implements AutoCloseable {
         }
     }
 
+    public void authenticateLogin(UUID id, String encoded, int version) {
+        byte[] all = envelope(encoded, version);
+        try {
+            byte[] plain = cipher(Cipher.DECRYPT_MODE, id, Field.LOGIN, all).doFinal(all, IV_BYTES, all.length - IV_BYTES);
+            Arrays.fill(plain, (byte) 0);
+        } catch (GeneralSecurityException e) {
+            throw new SecurityException("Vault key mismatch.", e);
+        }
+    }
+
     public static void validateEnvelope(String encoded, int version) {
         envelope(encoded, version);
     }
@@ -90,6 +104,52 @@ public final class Crypto implements AutoCloseable {
             return all;
         } catch (IllegalArgumentException e) {
             throw new SecurityException("Invalid encrypted field.");
+        }
+    }
+
+    // Each enrollment supplies a new 256-bit secret salt, kept off the device profile.
+    private static Cipher wrappingCipher(int mode, char[] pin, byte[] material, byte[] aad, byte[] iv)
+            throws GeneralSecurityException {
+        if (material.length != 32) throw new SecurityException("Invalid factor.");
+        var spec = new PBEKeySpec(pin, material, PasswordHasher.ITERATIONS, 256);
+        try {
+            byte[] wrappingKey = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+            try {
+                var cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(mode, new SecretKeySpec(wrappingKey, "AES"), new GCMParameterSpec(TAG_BITS, iv, 0, IV_BYTES));
+                cipher.updateAAD(aad);
+                return cipher;
+            } finally {
+                Arrays.fill(wrappingKey, (byte) 0);
+            }
+        } finally {
+            spec.clearPassword();
+        }
+    }
+
+    public byte[] wrap(char[] pin, byte[] material, byte[] aad) {
+        var iv = new byte[IV_BYTES];
+        random.nextBytes(iv);
+        try {
+            var cipher = wrappingCipher(Cipher.ENCRYPT_MODE, pin, material, aad, iv);
+            synchronized (this) {
+                if (key == null) throw new IllegalStateException("Vault is locked.");
+                return ByteBuffer.allocate(WRAPPED_LENGTH).put(iv).put(cipher.doFinal(key)).array();
+            }
+        } catch (GeneralSecurityException e) {
+            throw new SecurityException("Could not protect the vault key.", e);
+        }
+    }
+
+    public static Crypto unwrap(char[] pin, byte[] material, byte[] aad, byte[] envelope) {
+        if (envelope.length != WRAPPED_LENGTH) throw new SecurityException("Invalid link.");
+        try {
+            var cipher = wrappingCipher(Cipher.DECRYPT_MODE, pin, material, aad, envelope);
+            return new Crypto(cipher.doFinal(envelope, IV_BYTES, envelope.length - IV_BYTES));
+        } catch (AEADBadTagException badFactor) {
+            return null;
+        } catch (GeneralSecurityException e) {
+            throw new SecurityException("Could not unlock the vault key.", e);
         }
     }
 
