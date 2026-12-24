@@ -80,6 +80,7 @@ final class VaultController {
     private final PauseTransition debounce = new PauseTransition(Duration.millis(180));
     private ContextMenu itemMenu;
     private ActionsController palette;
+    private UnlockSettingsController unlockSettings;
     private Runnable cancelList = () -> {}, cancelRead = () -> {}, cancelCopy = () -> {};
     private List<Category> choices = List.of();
     private Listing sidebarData;
@@ -349,6 +350,7 @@ final class VaultController {
             if (setup) controller.chooseTheme();
             else {
                 controller.dashboardAction(() -> customizeDashboard(controller));
+                if (context.auth.allowsDeviceLinks()) controller.unlockAction(() -> unlockMethods(controller));
                 controller.focus();
             }
         } catch (IOException e) {
@@ -357,6 +359,22 @@ final class VaultController {
                 refresh(null);
             }
             showError("Could not open settings.");
+        }
+    }
+
+    private void unlockMethods(PreferencesController settings) {
+        unlockSettings = new UnlockSettingsController(context, session, navigator.keyPicker(), () -> {
+            unlockSettings.close();
+            unlockSettings = null;
+            overlay.getChildren().setAll(settings.card());
+            settings.card().lookup("#manageUnlock").requestFocus();
+        }, until -> navigator.auth(new kg.ecla.shadowvault.service.AuthService.Status(true, until), ""));
+        try {
+            modal(Navigator.load("unlock-methods", unlockSettings));
+        } catch (IOException e) {
+            unlockSettings.close();
+            unlockSettings = null;
+            notifyUser("Could not open sign-in settings.", false);
         }
     }
 
@@ -1663,6 +1681,8 @@ final class VaultController {
     }
 
     void clearModal() {
+        if (unlockSettings != null) unlockSettings.close();
+        unlockSettings = null;
         if (layoutPreview != null) layoutPreview.close();
         layoutPreview = null;
         if (palette != null) palette.close();

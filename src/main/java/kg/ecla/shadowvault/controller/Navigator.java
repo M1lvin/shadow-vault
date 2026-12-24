@@ -31,6 +31,7 @@ public final class Navigator implements AutoCloseable {
     private final AppContext context;
     private final Stage stage;
     private final BackupController.FilePicker backupPicker;
+    private final BackupController.FilePicker keyPicker;
     private final Scene scene = new Scene(message("Opening your vault…"));
     private Runnable dispose = () -> {};
 
@@ -45,14 +46,22 @@ public final class Navigator implements AutoCloseable {
 
     Navigator(AppContext context, Stage stage, BackupController.FilePicker backupPicker,
               Supplier<PasswordClipboard> clipboard, Browser browser, BooleanSupplier capsLock) {
+        this(context, stage, backupPicker, clipboard, browser, capsLock, UnlockSettingsController::chooseKey);
+    }
+
+    Navigator(AppContext context, Stage stage, BackupController.FilePicker backupPicker,
+              Supplier<PasswordClipboard> clipboard, Browser browser, BooleanSupplier capsLock,
+              BackupController.FilePicker keyPicker) {
         this.capsLock = capsLock;
         this.clipboard = clipboard;
         this.browser = browser;
+        this.keyPicker = keyPicker;
         this.context = context;
         this.stage = stage;
         this.backupPicker = backupPicker;
     }
 
+    BackupController.FilePicker keyPicker() { return keyPicker; }
     BackupController.FilePicker backupPicker() { return backupPicker; }
 
     public void start() {

@@ -46,7 +46,7 @@ final class PreferencesController {
     private final Consumer<PreferencesController> openGuide;
     private final boolean firstRun;
     private boolean guided, choosingTheme;
-    @FXML private Button customizeDashboard, guidedSetup;
+    @FXML private Button customizeDashboard, guidedSetup, manageUnlock;
     @FXML private Label preferencesTitle;
     private Theme originalTheme;
     private Landscape banner;
@@ -138,11 +138,18 @@ final class PreferencesController {
         customizeDashboard.setOnAction(_ -> open.run());
     }
 
+    void unlockAction(Runnable open) {
+        manageUnlock.setGraphic(Glyph.KEY.icon());
+        manageUnlock.setOnAction(_ -> open.run());
+        visible(manageUnlock, true);
+    }
+
     boolean themeOnly() { return choosingTheme; }
 
     @FXML void guide() {
         if (guided || preferencesCard.isDisabled()) return;
         guided = true;
+        visible(manageUnlock, false);
         visible(settingsHeading, false);
         visible(settingsTabs, false);
         settingsTabs.setDisable(true);

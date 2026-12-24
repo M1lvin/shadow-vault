@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="dialog-card,gap-12" maxWidth="580" maxHeight="-Infinity">
+    <Label text="Sign-in methods" styleClass="heading"/>
+    <Label text="Keep your master password. You need it to restore a backup or change sign-in methods." styleClass="muted,small" wrapText="true" minHeight="-Infinity"/>
+    <VBox fx:id="options" styleClass="gap-12" disable="true">
+        <HBox styleClass="gap-8">
+            <Button fx:id="selectFile" text="Key file" onAction="#selectKey" prefWidth="260" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="selectGoogle" text="Google" onAction="#selectAccount" prefWidth="260" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+        </HBox>
+        <VBox styleClass="count-tile,gap-8">
+            <Label fx:id="methodTitle" styleClass="field-label"/>
+            <Label fx:id="methodInfo" styleClass="muted,small" wrapText="true" minHeight="-Infinity"/>
+            <Button fx:id="importClient" text="Choose Google Desktop client JSON" onAction="#importGoogle" styleClass="link-button" visible="false" managed="false"/>
+        </VBox>
+        <VBox fx:id="credentialsBox" styleClass="gap-12">
+            <VBox spacing="5">
+                <Label text="Confirm master password" styleClass="field-label"/>
+                <PasswordField fx:id="linkPassword" accessibleText="Confirm master password"/>
+            </VBox>
+            <HBox fx:id="createPin" styleClass="gap-12">
+                <VBox HBox.hgrow="ALWAYS" spacing="5" minWidth="0">
+                    <Label text="New PIN" styleClass="field-label"/>
+                    <PasswordField fx:id="linkPin" accessibleText="New PIN" promptText="8–16 digits"/>
+                </VBox>
+                <VBox HBox.hgrow="ALWAYS" spacing="5" minWidth="0">
+                    <Label text="Confirm PIN" styleClass="field-label"/>
+                    <PasswordField fx:id="repeatPin" accessibleText="Confirm PIN"/>
+                </VBox>
+            </HBox>
+        </VBox>
+    </VBox>
+    <Label fx:id="linkStatus" styleClass="muted,small" text="Checking sign-in methods…" wrapText="true" minHeight="-Infinity"/>
+    <HBox alignment="CENTER_RIGHT" styleClass="gap-8">
+        <Button fx:id="backMethods" text="Done" onAction="#back" cancelButton="true"/>
+        <Button fx:id="applyLink" text="Set up" onAction="#apply" styleClass="primary" disable="true"/>
+    </HBox>
+</VBox>

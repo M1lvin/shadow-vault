@@ -91,7 +91,11 @@
                 </HBox>
             </VBox>
             <VBox styleClass="gap-16" fx:id="privacyPage">
-                <Label text="Privacy on this device" styleClass="subheading"/>
+                <HBox alignment="CENTER_LEFT" styleClass="gap-12">
+                    <Label text="Privacy on this device" styleClass="subheading"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="manageUnlock" text="Sign-in methods" styleClass="ghost" visible="false" managed="false"/>
+                </HBox>
                 <HBox styleClass="gap-12" alignment="CENTER_LEFT">
                     <Label text="Lock after inactivity" styleClass="field-label" minWidth="232"/>
                     <ComboBox fx:id="idleTime" accessibleText="Lock after inactivity" prefWidth="156"/>
