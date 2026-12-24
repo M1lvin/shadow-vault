@@ -46,6 +46,9 @@ logs/
 *.p12
 *.jks
 secrets/
+*.svkey
+client_secret*.json
+.shadow-vault-google.json
 .shadowvault/
 .idea/
 *.iml
