@@ -17,6 +17,8 @@ import kg.ecla.shadowvault.db.ProfileFiles;
 import kg.ecla.shadowvault.db.UserDao;
 import kg.ecla.shadowvault.security.PasswordHasher;
 import kg.ecla.shadowvault.service.AuthService;
+import kg.ecla.shadowvault.service.GoogleDriveFactor;
+import kg.ecla.shadowvault.service.UnlockFactor;
 import kg.ecla.shadowvault.service.PreferenceStore;
 import kg.ecla.shadowvault.service.DashboardStore;
 import kg.ecla.shadowvault.service.WorkspaceStore;
@@ -28,6 +30,8 @@ public final class AppContext implements AutoCloseable {
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().name("vault-worker").factory());
     private final Database db;
+    private final Path profile;
+    public final GoogleDriveFactor google;
     private final Path tourMarker;
     private volatile boolean tourComplete;
     public final Clock clock;
@@ -43,7 +47,8 @@ public final class AppContext implements AutoCloseable {
     public AppContext(Path path, Clock clock) {
         this.clock = clock;
         db = new Database(path);
-        Path profile = path.toAbsolutePath().getParent();
+        profile = path.toAbsolutePath().getParent();
+        google = new GoogleDriveFactor(profile);
         tourMarker = profile.resolve(ProfileFiles.TOUR);
         sidebarPins = new SidebarPins(profile.resolve(ProfileFiles.PINS), worker);
         library = new LibraryStore(profile.resolve(ProfileFiles.LIBRARY));
@@ -54,6 +59,8 @@ public final class AppContext implements AutoCloseable {
         vault = new VaultService(db, new EntryDao(), new CategoryDao(), auth, clock);
         backup = new BackupService(new BackupDao(db), auth, library, clock);
     }
+
+    public UnlockFactor keyFile(Path file) { return UnlockFactor.file(file, profile); }
 
     public AuthService.Status initialize() throws IOException, java.sql.SQLException {
         db.open();

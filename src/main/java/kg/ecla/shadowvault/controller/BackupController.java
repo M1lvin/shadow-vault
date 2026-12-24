@@ -83,6 +83,10 @@ final class BackupController implements AutoCloseable {
     }
 
     @FXML private void restore() {
+        if (!session.passwordLogin()) {
+            status("Lock the vault and sign in with your master password before restoring a backup.", true);
+            return;
+        }
         Path source = choose(false);
         if (source == null) return;
         working(true);

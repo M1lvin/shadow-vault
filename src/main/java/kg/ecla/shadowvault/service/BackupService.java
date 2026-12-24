@@ -59,6 +59,7 @@ public final class BackupService {
     }
 
     public AuthService.Status restore(Session session, BackupDao.Preview source) throws IOException, SQLException {
+        if (!session.passwordLogin()) throw new SecurityException("Sign in with your master password to restore.");
         long lockedUntil = files.restore(source, () -> requireCurrent(session), auth::logout);
         if (library != null) library.restored();
         return new AuthService.Status(true, lockedUntil);
