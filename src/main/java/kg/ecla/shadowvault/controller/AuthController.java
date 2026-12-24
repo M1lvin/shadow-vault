@@ -18,6 +18,8 @@ import kg.ecla.shadowvault.db.BackupDao;
 import kg.ecla.shadowvault.model.Preferences.Motion;
 import kg.ecla.shadowvault.model.Preferences.Theme;
 import kg.ecla.shadowvault.service.AuthService;
+import kg.ecla.shadowvault.model.UnlockMethod;
+import kg.ecla.shadowvault.service.UnlockFactor;
 import kg.ecla.shadowvault.service.ValidationException;
 
 final class AuthController {
@@ -28,6 +30,14 @@ final class AuthController {
     @FXML private TextField username;
     @FXML private PasswordField password, confirmation;
     @FXML private Button submit, showPassword, restoreBackup;
+    @FXML private VBox usernameRow, passwordRow, pinRow;
+    @FXML private PasswordField unlockPin;
+    @FXML private Label pinLabel;
+    @FXML private HBox otherMethods;
+    @FXML private Button byKey, byGoogle, signInHelp;
+    private java.util.Set<UnlockMethod> linked = java.util.Set.of();
+    private UnlockMethod alternate;
+    private Runnable stopUnlock;
     private MasterPassword master;
     private BackupDao.Preview selected;
     private final BooleanSupplier capsLock;
@@ -93,6 +103,13 @@ final class AuthController {
         password.setPromptText(registering ? "At least 8 characters" : "Enter your master password");
         hint.setText(registering ? "Keep your master password safe. It cannot be recovered." : "Local vault");
         preview(null);
+        byKey.setGraphic(Glyph.KEY.icon());
+        byGoogle.setGraphic(Glyph.GLOBE.icon());
+        signInHelp.setGraphic(Glyph.SHIELD.icon());
+        if (!registering && context.auth.allowsDeviceLinks()) tasks.run(context.auth::linked, methods -> {
+            linked = methods;
+            updateMethods();
+        }, _ -> updateMethods());
         username.setText(newOwner);
         if (!newOwner.isEmpty()) success("Account created. Sign in to continue.");
         timer.setCycleCount(Timeline.INDEFINITE);
@@ -109,6 +126,85 @@ final class AuthController {
         message.setText(text);
     }
 
+    private static void show(javafx.scene.Node node, boolean value) { node.setManaged(value); node.setVisible(value); }
+
+    private void updateMethods() {
+        boolean available = context.auth.allowsDeviceLinks() && !registering && selected == null && alternate == null;
+        show(otherMethods, available && !linked.isEmpty());
+        show(byKey, linked.contains(UnlockMethod.KEY_FILE));
+        show(byGoogle, linked.contains(UnlockMethod.GOOGLE));
+        show(signInHelp, available && linked.isEmpty());
+        show(hint, !signInHelp.isVisible());
+        signInHelp.setDisable(busy || lockedUntil > 0);
+    }
+
+    @FXML private void help() {
+        resetMessage();
+        success("Unlock first, then add Google or a key file in Settings → Privacy → Sign-in methods.");
+    }
+
+    @FXML private void byFile() { switchMethod(UnlockMethod.KEY_FILE); }
+    @FXML private void byGoogle() { switchMethod(UnlockMethod.GOOGLE); }
+
+    private void switchMethod(UnlockMethod method) {
+        master.mask();
+        password.clear();
+        unlockPin.clear();
+        resetMessage();
+        alternate = method;
+        show(usernameRow, method == null);
+        show(passwordRow, method == null);
+        show(pinRow, method != null);
+        if (method == null) {
+            hint.setText("Local vault");
+            preview(null);
+            username.requestFocus();
+            return;
+        }
+        boolean google = method == UnlockMethod.GOOGLE;
+        pinLabel.setText(google ? "Google sign-in PIN" : "Key file PIN");
+        subtitle.setText(google ? "Enter your PIN, then choose your Google account."
+                : "Enter your PIN, then choose your .svkey file.");
+        hint.setText(google ? "PIN stays local" : "Offline sign-in");
+        restoreBackup.setGraphic(Glyph.BACK.icon());
+        restoreBackup.setCancelButton(true);
+        busy(false);
+        unlockPin.requestFocus();
+    }
+
+    private void alternateLogin() {
+        if (!unlockPin.getText().matches("[0-9]{8,16}")) {
+            message.setText("Enter your 8–16 digit PIN.");
+            return;
+        }
+        UnlockFactor factor;
+        if (alternate == UnlockMethod.GOOGLE) factor = context.google;
+        else {
+            java.nio.file.Path file;
+            try { file = navigator.keyPicker().choose(form.getScene().getWindow(), false); }
+            catch (RuntimeException e) { unlockPin.clear(); message.setText("Could not open the file picker."); return; }
+            if (file == null) { unlockPin.clear(); return; }
+            factor = context.keyFile(file);
+        }
+        char[] pin = unlockPin.getText().toCharArray();
+        unlockPin.clear();
+        busy(true);
+        if (alternate == UnlockMethod.GOOGLE) success("Confirm in your browser within two minutes.");
+        stopUnlock = tasks.sensitive(() -> context.auth.unlock(factor, pin), result -> {
+            stopUnlock = null;
+            resetMessage();
+            if (result.session() != null) navigator.unlock(result.session());
+            else rejected(result.lockedUntil());
+        }, _ -> {
+            stopUnlock = null;
+            busy(false);
+            resetMessage();
+            message.setText(alternate == UnlockMethod.GOOGLE
+                    ? "Google sign-in failed. Check the linked account or use your password."
+                    : "Could not use this key file. Try again or use your password.");
+        }, pin);
+    }
+
     private void updateCapsWarning() {
         capsWarning.setVisible((password.isFocused() || confirmation.isFocused())
                 && capsLock.getAsBoolean());
@@ -121,9 +217,10 @@ final class AuthController {
             lockedUntil = 0;
             message.setText("");
             busy(false);
-            password.requestFocus();
+            (alternate == null ? password : unlockPin).requestFocus();
         } else {
             form.setDisable(true);
+            signInHelp.setDisable(true);
             restoreBackup.setDisable(selected == null);
             message.setText("Too many attempts. Try again in " + ((remaining + 999) / 1000) + " s.");
         }
@@ -132,6 +229,14 @@ final class AuthController {
     private void busy(boolean value) {
         busy = value;
         form.setDisable(value || lockedUntil > 0);
+        updateMethods();
+        if (alternate != null) {
+            restoreBackup.setDisable(lockedUntil > 0);
+            restoreBackup.setText(value ? "Cancel" : "Use password");
+            submit.setText(value ? "Unlocking…" : alternate == UnlockMethod.GOOGLE
+                    ? "Continue with Google" : "Choose key file");
+            return;
+        }
         restoreBackup.setDisable(value || (lockedUntil > 0 && selected == null));
         if (selected != null) submit.setText(value ? "Restoring…" : "Replace current vault");
         else if (registering) submit.setText(value ? "Creating vault…" : "Create account");
@@ -141,6 +246,7 @@ final class AuthController {
     @FXML private void submit() {
         if (busy || lockedUntil > 0) return;
         resetMessage();
+        if (alternate != null) { alternateLogin(); return; }
         String name = username.getText();
         master.mask();
         char[] secret = password.getText().toCharArray();
@@ -176,6 +282,15 @@ final class AuthController {
     }
 
     @FXML private void restore() {
+        if (alternate != null) {
+            if (stopUnlock != null) {
+                stopUnlock.run();
+                stopUnlock = null;
+                context.auth.logout();
+            }
+            switchMethod(null);
+            return;
+        }
         if (busy) return;
         master.mask();
         if (selected != null) {
@@ -260,6 +375,11 @@ final class AuthController {
             if (lockedUntil > 0) timer.play();
             return;
         }
+        if (alternate != null) {
+            message.setText("Invalid PIN or sign-in method.");
+            unlockPin.requestFocus();
+            return;
+        }
         message.setText("Invalid username or password");
         password.requestFocus();
         if (context.preferences.current().motion() == Motion.GLIDE) {
@@ -282,6 +402,8 @@ final class AuthController {
     void close() {
         if (shake != null) shake.stop();
         timer.stop();
+        if (stopUnlock != null) stopUnlock.run();
+        if (unlockPin != null) unlockPin.clear();
         tasks.detachAuthentication();
         if (username != null) username.setText("");
         if (master != null) master.close();

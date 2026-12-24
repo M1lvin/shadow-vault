@@ -27,14 +27,14 @@
                 <Label text="A copy of your current vault will be saved before replacement." styleClass="caption" wrapText="true" minHeight="-Infinity"/>
             </VBox>
             <VBox fx:id="form" spacing="16">
-                <VBox spacing="7">
+                <VBox fx:id="usernameRow" spacing="7">
                     <Label text="Username" styleClass="field-label"/>
                     <StackPane alignment="CENTER_LEFT">
                         <TextField fx:id="username" promptText="Enter your username" accessibleText="Username"/>
                         <Label fx:id="usernameMark" mouseTransparent="true" styleClass="input-mark"/>
                     </StackPane>
                 </VBox>
-                <VBox spacing="7">
+                <VBox fx:id="passwordRow" spacing="7">
                     <HBox alignment="CENTER_LEFT">
                         <Label text="Master password" styleClass="field-label"/>
                         <Region HBox.hgrow="ALWAYS"/>
@@ -54,11 +54,20 @@
                         <Label fx:id="confirmationMark" mouseTransparent="true" styleClass="input-mark"/>
                     </StackPane>
                 </VBox>
+                <VBox fx:id="pinRow" spacing="7" managed="false" visible="false">
+                    <Label fx:id="pinLabel" text="Sign-in PIN" styleClass="field-label"/>
+                    <PasswordField fx:id="unlockPin" accessibleText="Sign-in PIN" promptText="8–16 digits"/>
+                </VBox>
                 <Button fx:id="submit" onAction="#submit" defaultButton="true" maxWidth="Infinity" styleClass="primary,auth-button"/>
+                <HBox fx:id="otherMethods" alignment="CENTER" spacing="8" managed="false" visible="false">
+                    <Button fx:id="byKey" text="Use key file" onAction="#byFile" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                    <Button fx:id="byGoogle" text="Use Google" onAction="#byGoogle" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                </HBox>
             </VBox>
             <Label fx:id="message" styleClass="error" wrapText="true" minHeight="-Infinity"/>
             <HBox alignment="CENTER_LEFT" spacing="8">
                 <Label fx:id="hint" styleClass="muted,small" wrapText="true" minHeight="-Infinity"/>
+                <Button fx:id="signInHelp" text="Sign-in options" onAction="#help" styleClass="link-button,caption" visible="false" managed="false"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Button fx:id="restoreBackup" text="Restore backup" onAction="#restore" styleClass="link-button,caption" minWidth="-Infinity"/>
             </HBox>
