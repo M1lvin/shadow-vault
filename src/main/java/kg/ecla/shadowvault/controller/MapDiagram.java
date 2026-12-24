@@ -3,6 +3,8 @@ package kg.ecla.shadowvault.controller;
 import java.util.*;
 import javafx.geometry.Point2D;
 import kg.ecla.shadowvault.model.AccountMap;
+import kg.ecla.shadowvault.model.Category;
+import kg.ecla.shadowvault.model.SecurityReport;
 import kg.ecla.shadowvault.model.AccountMap.Link;
 import kg.ecla.shadowvault.model.AccountMap.Account;
 
@@ -72,9 +74,77 @@ record MapDiagram(AccountMap data, List<UUID> order, Map<UUID, Point2D> points, 
             points.put(order.getFirst(), new Point2D(-x, 0));
             points.put(order.getLast(), new Point2D(x, 0));
         }
+        return create(data, order, points, data.links(), Map.copyOf(names), x, y, null);
+    }
+
+    /** Fictional metadata only. These IDs are never sent to the vault service. */
+    static MapDiagram demo() {
+        var items = new ArrayList<Account>();
+        var category = new Category(null, "Demo");
+        for (String name : List.of("Primary mail", "Studio", "GitHub", "Cloud drive", "Travel", "Music", "Wallet"))
+            items.add(new Account(new UUID(0, items.size() + 1), name, category));
+        var links = new ArrayList<Link>();
+        var mail = items.getFirst().id();
+        var studio = items.get(1).id();
+        var drive = items.get(3).id();
+        links.add(new Link(mail, studio, AccountMap.Kind.SIGN_IN));
+        links.add(new Link(studio, items.get(2).id(), AccountMap.Kind.RECOVERY));
+        links.add(new Link(mail, drive, AccountMap.Kind.SIGN_IN));
+        links.add(new Link(drive, items.get(4).id(), AccountMap.Kind.SIGN_IN));
+        links.add(new Link(mail, items.get(5).id(), AccountMap.Kind.RECOVERY));
+        links.add(new Link(items.get(6).id(), mail, AccountMap.Kind.RECOVERY));
+        var findings = List.of(1, 4).stream().map(items::get)
+                .map(a -> new SecurityReport.Finding(
+                        a.id(), a.title(), category, true, false, List.of("Simulated warning"))).toList();
+        return arrange(new AccountMap(items, links,
+                new SecurityReport(items.size(), 2, 0, 0, findings)));
+    }
+
+    /** Place providers on the left and dependants on the right. Keep mutual links on one node. */
+    MapDiagram focus(UUID id) {
+        var left = new LinkedHashSet<UUID>();
+        var right = new LinkedHashSet<UUID>();
+        var edges = new ArrayList<Link>();
+        for (var link : data.incoming(id)) {
+            left.add(link.provider());
+            edges.add(link);
+        }
+        for (var link : data.outgoing(id)) {
+            if (!left.contains(link.account())) right.add(link.account());
+            edges.add(link);
+        }
+        var positions = new LinkedHashMap<UUID, Point2D>();
+        positions.put(id, Point2D.ZERO);
+        fan(left, positions, -1);
+        fan(right, positions, 1);
+        double x = 0, y = 0;
+        for (var point : positions.values()) {
+            x = Math.max(x, Math.abs(point.getX()));
+            y = Math.max(y, Math.abs(point.getY()));
+        }
+        return create(data, List.copyOf(positions.keySet()), positions, edges, names, x, y, id);
+    }
+
+    private void fan(Set<UUID> ids, Map<UUID, Point2D> positions, int side) {
+        var sorted = new ArrayList<>(ids);
+        sorted.sort(Comparator.comparing(names::get, String.CASE_INSENSITIVE_ORDER));
+        for (int first = 0, column = 0; first < sorted.size(); column++) {
+            int count = Math.min(4 + 2 * column, sorted.size() - first);
+            for (int i = 0; i < count; i++) {
+                double slot = i - (count - 1) * .5;
+                double offset = Math.abs(slot) * 32;
+                positions.put(sorted.get(first + i), new Point2D(side * (208 + 183 * column - offset),
+                        slot * (count > 3 ? 130 : 155)));
+            }
+            first += count;
+        }
+    }
+
+    private static MapDiagram create(AccountMap data, List<UUID> order, Map<UUID, Point2D> points,
+                                     List<Link> links, Map<UUID, String> names, double x, double y, UUID focus) {
         var routes = new ArrayList<Route>();
-        var all = new HashSet<>(data.links());
-        for (var link : data.links()) {
+        var all = new HashSet<>(links);
+        for (var link : links) {
             var a = points.get(link.provider());
             var b = points.get(link.account());
             var delta = b.subtract(a);
@@ -84,10 +154,18 @@ record MapDiagram(AccountMap data, List<UUID> order, Map<UUID, Point2D> points, 
             if (all.contains(new Link(link.provider(), link.account(), other)))
                 bend *= link.kind() == AccountMap.Kind.SIGN_IN ? .55 : 2;
             var control = a.midpoint(b).add(perpendicular.multiply(bend));
+            if (focus != null
+                    && !all.contains(new Link(link.provider(), link.account(), other))
+                    && !all.contains(new Link(link.account(), link.provider(), link.kind()))
+                    && !all.contains(new Link(link.account(), link.provider(), other))) {
+                // Fan out horizontally before turning toward the outer account.
+                var outer = link.provider().equals(focus) ? b : a;
+                control = new Point2D(outer.getX() * (outer.getY() == 0 ? .5 : .65), outer.getY() * .24);
+            }
             routes.add(new Route(link, a.add(control.subtract(a).normalize().multiply(32)),
                     control, b.add(control.subtract(b).normalize().multiply(34))));
         }
         return new MapDiagram(data, order, Map.copyOf(points), List.copyOf(routes),
-                Map.copyOf(names), 2 * x + 158, 2 * y + 158);
+                names, 2 * x + 164, 2 * y + 158);
     }
 }
