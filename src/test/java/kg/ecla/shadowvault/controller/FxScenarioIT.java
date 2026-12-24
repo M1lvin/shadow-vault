@@ -132,7 +132,15 @@ class FxScenarioIT {
                 .findFirst().orElse(stage);
     }
 
-    private Node node(String id) { return activeWindow().getScene().lookup("#" + id); }
+    private Node node(String id) {
+        var scene = activeWindow().getScene();
+        var match = scene.lookup("#" + id);
+        if (match != null) return match;
+        // ScrollPane attaches its content through its skin during the first CSS pass.
+        // The test can send the next event before that pulse on a fast desktop.
+        scene.getRoot().applyCss();
+        return scene.lookup("#" + id);
+    }
     private String label(String id) { return ((Label) node(id)).getText(); }
 
     @SuppressWarnings("unchecked")
@@ -1109,12 +1117,12 @@ class FxScenarioIT {
         press("starCard");
         waitForItems(1);
         press("dashboard");
-        until("loaded", () -> !node("dashLogin").isDisabled());
+        until("loaded", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
         press("loginCard");
         waitForItems(1);
         assertEquals(EntryType.LOGIN, fx(() -> table().getItems().getFirst().type()));
         press("dashboard");
-        until("loaded again", () -> !node("dashLogin").isDisabled());
+        until("loaded again", () -> node("dashLogin") != null && !node("dashLogin").isDisabled());
         press("openPreferences");
         press("pickGLACIER");
         toggle("liveScenery");
@@ -1462,6 +1470,7 @@ class FxScenarioIT {
         until("theme applied", () -> node("preferencesCard") == null && node("reveal") != null);
         snapshot("solstice-workspace");
         press("openPreferences");
+        until("Dusk theme available", () -> node("pickDUSK") instanceof Button button && !button.isDisabled());
         press("pickDUSK");
         press("savePreferences");
         until("dark theme", () -> node("preferencesCard") == null && node("reveal") != null);
