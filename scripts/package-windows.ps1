@@ -4,7 +4,8 @@ param(
     [string] $JdkHome = $env:JAVA_HOME,
     [string] $WixHome,
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string] $Version = '1.0.0',
+    [string] $Version = '1.6.0',
+    [switch] $Capstone,
     [string] $OutputDirectory = 'dist/windows-x64'
 )
 
@@ -55,10 +56,19 @@ try {
 
     $mavenArgs = @('-DskipTests', 'package', 'org.apache.maven.plugins:maven-dependency-plugin:3.9.0:copy-dependencies',
         '-DincludeScope=runtime', "-DoutputDirectory=$inputPath")
+    if ($Capstone) { $mavenArgs += '-Pcapstone' }
     & .\mvnw.cmd @mavenArgs
     if ($LASTEXITCODE -ne 0) { throw "Maven failed with exit code $LASTEXITCODE." }
 
     Copy-Item -LiteralPath (Join-Path 'target' $mainJar) -Destination $inputPath
+    # Do not ship a stale marker when switching editions in an existing target folder.
+    $jar = [IO.Compression.ZipFile]::OpenRead((Join-Path $inputPath $mainJar))
+    try {
+        $reader = [IO.StreamReader]::new($jar.GetEntry('kg/ecla/shadowvault/service/edition.txt').Open())
+        try { $actual = $reader.ReadToEnd().Trim() } finally { $reader.Dispose() }
+        $expected = if ($Capstone) { 'capstone' } else { 'personal' }
+        if ($actual -cne $expected) { throw 'Wrong build edition. Run clean verify with the intended profile first.' }
+    } finally { $jar.Dispose() }
     Copy-Item -LiteralPath 'LICENSE' -Destination (Join-Path $inputPath 'LICENSE.txt')
     foreach ($nativeJar in 'javafx-graphics-*-win.jar', 'javafx-controls-*-win.jar', 'javafx-fxml-*-win.jar', 'sqlite-jdbc-*.jar') {
         if (-not (Get-ChildItem -LiteralPath $inputPath -Filter $nativeJar -File)) {
@@ -72,7 +82,7 @@ try {
         '--dest', $imageRoot, '--input', $inputPath, '--main-jar', $mainJar,
         '--icon', (Join-Path $PSScriptRoot 'shadow-vault.ico'),
         '--main-class', 'kg.ecla.shadowvault.Launcher',
-        '--add-modules', 'java.se,jdk.crypto.ec,jdk.unsupported,jdk.zipfs',
+        '--add-modules', 'java.se,jdk.httpserver,jdk.crypto.ec,jdk.unsupported,jdk.zipfs',
         '--jlink-options', '--strip-debug --no-header-files --no-man-pages',
         '--java-options', '--enable-native-access=ALL-UNNAMED'
     )
